@@ -1,5 +1,37 @@
 # Deployment Log
 
+## 12 December 2026 — QA bugfixes, R2 restoration, KlikQRIS PG fix, and docs sync
+
+- **Commits (`main`):**
+  - `7529692c` — `fix(app): resolve live QA regressions and restore R2 deploy env backfill`
+  - `08224723` — `feat(billing): migrate payment gateway from Pakasir to KlikQRIS with in-app QRIS modal`
+  - `6a5ec2e3` — `fix(billing): default KlikQRIS client to PG KlikQRIS endpoints and preserve keys in blue-green deploy`
+  - Docs sync commit on `main` (see `git log -1` after this entry).
+- **Code & Config Changes Summary:**
+  - `/app/time`: `AddTimeLogDialog` dynamically marks `Task *` when required and blocks `"None"` selection when `projectTasks.length === 0`; `Timesheet.handleDelete` closes the Edit modal immediately (`setEditOpen(false)`, `onEditClose?.()`).
+  - Workspace Logo & R2: added `koobikel.com` + `*.koobikel.com` to `next.config.ts` `images.remotePatterns`; added `logoBroken` / `onError` fallback in `workspace-branding-form.tsx`; added `R2_CONFIGURED` guard + non-404 error logging in `/api/public/workspace-logo/[workspaceId]/route.ts`. Root cause of prior production 404 was missing `R2_*` env vars in `green3`–`green14` (the R2 objects themselves existed in `cubicle-files`); R2 env vars are now active in production and included in `scripts/operations/cubiqlo_blue_green_deploy.sh`.
+  - `/app/activities`: replaced redirect stub with paginated `activity_logs` Server Component (`50/page`, UTC formatting) and updated `activity-wiring.test.ts` + `time-route-wiring.test.ts`.
+  - Hydration `#418`: fixed `toLocaleDateString` `timeZone: "UTC"` on questionnaires & notes, and added `suppressHydrationWarning` to relative due-date badge in `notes-list-client.tsx`.
+  - Prompts & Tasks: `PromptStudio` + `PromptHistoryDrawer` now update history items & quota counter live via state + `router.refresh()`; `TaskDetailSheet` syncs state on `initialTask` changes; `tasks-list-table.tsx` distinguishes singular `"1 task selected"`.
+  - i18n & Topbar: localized `app-shell.tsx` skip-link, `confirm-delete-note-button.tsx` cancel button, `personal`/`journal`/`settings` `generateMetadata()`, and `extra-workspace.ts`/`workspace-switch.ts` error reasons (`reasonEn`); removed `"Unnamed"` `aria-label` flicker in `app-topbar.tsx`.
+  - KlikQRIS PG vs MY PG: active KlikQRIS merchant (`178031478840`, `Nggawe Web`) uses **PG KlikQRIS** (`/api/qris/create` + `/api/qris/status/{orderId}`), whereas `/api/qrisv2/*` belongs to **MY PG** (personal static QRIS + Android APK listener, which returned HTTP 500 `QRIS Payload configuration is missing.` because merchant has no static business QRIS). Updated `src/lib/klikqris.ts` to default to **PG KlikQRIS** (`KLIKQRIS_MODE=pg`, with `callback_url` derived from `NEXT_PUBLIC_APP_URL`) while preserving `/qrisv2/*` under `KLIKQRIS_MODE=mypg`.
+  - Docs & In-App Copy: updated `AGENTS.md`, `README.md`, `DEPLOY.md`, `.env.example`, `CHANGELOG.md`, `src/app/(app)/app/docs/landing-page/page.tsx` (`app.cubiqlo.com` label → `app.koobikel.com`), and created `docs/INDEX.md`.
+- **External Panel State (KlikQRIS `https://klikqris.com`):**
+  - Mode: `PG KlikQRIS` + `Live`, Status: Active, Merchant ID: `178031478840`.
+  - `/settings`: `Callback URL 1` configured & verified as `https://app.koobikel.com/api/webhooks/klikqris`.
+  - Note: KlikQRIS `PG KlikQRIS` enforces a `00:00–05:59 WIB` offline window on transaction creation; during testing at `12:29 WIB` (`05:29 GMT`), KlikQRIS returned HTTP 503 (`Offline 00:00 - 05:59 WIB`), suggesting its endpoint evaluated UTC time and should reopen at `06:00 UTC` (`13:00 WIB`).
+- **Production Runtime State:**
+  - Active slot in `/etc/dokploy/traefik/dynamic/cubiqlo-new.yml`: `cubiqlo-new-app-next-green17` (`cubiqlo-prod:sha-08224723-pgqris-202612120524`), cut over via `sudo -n /usr/local/sbin/koobikel-traefik-switch cubiqlo-new-app-next-green17`.
+  - Rollback slot (stopped): `cubiqlo-new-app-next-green16` (`green3`–`green7`, `green14`, `green15` also stopped to free RAM).
+  - Proxy owner: `dokploy-traefik` solely binds host `80/443`.
+  - Verified live: `/api/health` (`{"status":"ok","db":"ok"}`), `/api/public/workspace-logo/14cad591-e96d-44a7-8d76-efb7c5dbece3` (`HTTP/2 200`, `image/png`), `koobikel.com`, `app.koobikel.com/login`, `admin.koobikel.com`, `blog.koobikel.com`, plus authenticated Chrome QA across Dashboard, `/app/activities`, `/app/settings` (logo `naturalWidth: 48`), `/app/questionnaires`, `/app/personal`, `/app/journal`, `/app/time`, and `/app/tasks`.
+- **Open Follow-Ups for Next Agent / Root:**
+  1. Run `git push origin main` using `root` / GitHub credentials (`antigravity` has no cached HTTPS GitHub credentials).
+  2. Re-test live KlikQRIS checkout modal on `https://app.koobikel.com/app/billing` after `13:00 WIB` (`06:00 UTC`).
+  3. Update `/root/projects/cubicle/.env.production` legacy `app.cubiqlo.com` / `Cubiqlo <noreply@cubiqlo.com>` / `GOOGLE_REDIRECT_URI` values to `koobikel.com` so future `cubiqlo_blue_green_deploy.sh` runs never revert domain env vars.
+  4. Audit host crontab so billing recovery calls `/api/cron/klikqris-sync` on `https://app.koobikel.com` instead of legacy `scripts/cron-pakasir-sync.sh` (`https://dev.cubiqlo.com`).
+  5. Optional housekeeping: decide on untracked `public/favicon-192x192.png` / `public/favicon-512x512.png`, 0-byte `cubicle.db`, and archival of root legacy docs (`HANDOVER.md`, `IMPROVEMENT_PLAN.md`, `ACTIVE_BOARD.md`).
+
 ## 14 October 2026 — Brand refresh, live product proof, and runtime hardening
 
 - Source: `main` `a142f7c8` (release chain: `3a899a91`, `d1310a2e`, `806b0d5a`, `1aff1a96`, `a142f7c8`).

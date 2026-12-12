@@ -39,7 +39,13 @@ Sebelum deploy, restart, expose, atau routing:
 ```bash
 cat /root/.hermes/shared-workspace/DEPLOYMENT_GUARDRAILS.md
 cat /root/.hermes/shared-workspace/DEPLOY_RULES.md
-/root/.hermes/shared-workspace/PRE_DEPLOY_CHECK.sh
+sudo -n /root/.hermes/shared-workspace/PRE_DEPLOY_CHECK.sh
+```
+
+Untuk cutover Traefik di slot `cubiqlo-new-app-next-green<N>`, gunakan helper resmi yang sudah diizinkan via sudoers (bukan edit manual YAML):
+
+```bash
+sudo -n /usr/local/sbin/koobikel-traefik-switch cubiqlo-new-app-next-green<N>
 ```
 
 Jangan:
@@ -80,17 +86,20 @@ docker system df -v
 
 - App runbook: `/root/projects/cubicle/DEPLOY.md`
 - App README: `/root/projects/cubicle/README.md`
+- Docs index (living vs archive): `/root/projects/cubicle/docs/INDEX.md`
+- Agent & deployment change log: `/root/projects/cubicle/docs/operations/deployment-log.md`
+- Release changelog: `/root/projects/cubicle/CHANGELOG.md`
 - Blog source: `/root/projects/cubiqlo-blog-wordpress`
 - Shared context: `/root/.hermes/shared-workspace/SHARED_CONTEXT.md`
 
 ## Work discipline
 
-1. Baca context dan runbook.
+1. Baca context, runbook, dan entri terbaru di `docs/operations/deployment-log.md` (plus `docs/INDEX.md`).
 2. Cek `git status` sebelum edit.
 3. Buat perubahan minimal.
 4. Jalankan test/build yang relevan.
 5. Verifikasi live bila ada deploy.
-6. Laporkan file, command, hasil nyata, rollback state, dan pekerjaan yang belum selesai.
+6. Laporkan file, command, hasil nyata, rollback state, dan pekerjaan yang belum selesai, lalu catat perubahan signifikan ke `docs/operations/deployment-log.md` dan `CHANGELOG.md`.
 7. Jangan klaim selesai tanpa bukti.
 
 ## Secrets

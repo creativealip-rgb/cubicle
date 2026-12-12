@@ -45,7 +45,24 @@ RATE_LIMIT_REDIS_URL=redis://cubiqlo-new-redis:6379
 AI_BASE_URL=http://9router:20128/v1
 AI_API_KEY=<9router-api-key>
 AI_MODEL=ds/deepseek-v4-flash
+
+# Cloudflare R2 (workspace logos, project files, personal site uploads)
+R2_ACCOUNT_ID=<r2-account-id>
+R2_ACCESS_KEY_ID=<r2-access-key-id>
+R2_SECRET_ACCESS_KEY=<r2-secret-access-key>
+R2_BUCKET_NAME=cubicle-files
+
+# Billing (KlikQRIS) & cron auth
+KLIKQRIS_MERCHANT_ID=<merchant-id>
+KLIKQRIS_API_KEY=<klikqris-api-key>
+# "pg" (default, /api/qris/* in-house QRIS) or "mypg" (/api/qrisv2/* static QRIS)
+KLIKQRIS_MODE=pg
+# Optional explicit override; defaults to ${NEXT_PUBLIC_APP_URL}/api/webhooks/klikqris
+# KLIKQRIS_CALLBACK_URL=https://app.koobikel.com/api/webhooks/klikqris
+CRON_SECRET=<cron-secret>
 ```
+
+Important: if `/root/projects/cubicle/.env.production` still holds legacy `app.cubiqlo.com` URLs or `Cubiqlo` sender values, preserve the active `koobikel.com` values from the running slot and do not overwrite them with legacy values.
 
 Production currently uses 9Router as transport and DeepSeek as provider/model. Do not replace the 9Router key with a direct DeepSeek key unless architecture is intentionally changed and all AI contracts are re-probed.
 
@@ -141,7 +158,11 @@ docker build --no-cache -t "cubiqlo-prod:sha-$SHA" .
 docker exec <candidate> wget -qO- http://127.0.0.1:3000/api/health
 ```
 
-6. Change exactly the `cubiqlo-new-service` backend URL in `/etc/dokploy/traefik/dynamic/cubiqlo-new.yml`.
+6. Cut over `cubiqlo-new-service` in `/etc/dokploy/traefik/dynamic/cubiqlo-new.yml` via the sanctioned switcher (or equivalent guarded edit as root):
+
+```bash
+sudo -n /usr/local/sbin/koobikel-traefik-switch cubiqlo-new-app-next-green<N>
+```
 7. Verify public health and affected flows.
 8. Stop, but do not immediately remove, the previous container. Keep one stopped rollback slot.
 

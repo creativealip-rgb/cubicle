@@ -16,7 +16,7 @@ Built for freelancers, agencies, and small service teams who want to stop juggli
 - **Client portal** — branded workspace header (logo/billing), tabbed portal (Overview / Projects / Folders / Invoices / Contact), client file upload in Folders, invoices + secure token/slug access
 - **Project timeline** — internal and client-visible activity feed for project/task/file/comment updates
 - **Calendar** — see appointments + tasks due
-- **Reports & billing** — AR aging, P&L, cash-flow forecast, Pakasir QRIS Solo/Team checkout, recurring invoices, retainers, and billing add-ons
+- **Reports & billing** — AR aging, P&L, cash-flow forecast, KlikQRIS QRIS Solo/Team checkout, recurring invoices, retainers, and billing add-ons
 - **Forms & document builders** — questionnaires/intake, proposals, contracts, templates, public preview, signatures, and publish workflows
 - **Personal site builder** — responsive canvas, sections, media crop/embed, SEO, custom slug, readiness gate, draft/publish, and public pages
 - **Personal productivity** — goals, habits, notes, journal, budgets, transactions, receipts, and personal expenses
@@ -81,7 +81,13 @@ R2_PUBLIC_URL=<public-r2-url>   # alias used by site-upload API (same base)
 
 # Email (Resend)
 RESEND_API_KEY=<your-resend-key>
-EMAIL_FROM=Cubicle <noreply@your-domain.com>   # optional, defaults to onboarding@resend.dev
+EMAIL_FROM=Koobikel <noreply@koobikel.com>
+
+# Billing (KlikQRIS)
+KLIKQRIS_MERCHANT_ID=<merchant-id>
+KLIKQRIS_API_KEY=<klikqris-api-key>
+# "pg" = PG KlikQRIS in-house (/api/qris/*), "mypg" = MY PG static QRIS (/api/qrisv2/*)
+KLIKQRIS_MODE=pg
 
 # AI (optional, OpenAI-compatible) — used by Prompt Studio + Work Assistant
 # Canonical production: DeepSeek via the internal 9Router gateway.
@@ -124,6 +130,8 @@ Legacy Cubiqlo domains remain during migration. Do not use them as canonical URL
 Production uses immutable Docker images and a blue-green swap behind the VPS-wide
 `dokploy-traefik`. App containers join `dokploy-network`, expose port 3000 only
 inside Docker, and never bind public 80/443 or a host app port.
+
+See [`docs/INDEX.md`](docs/INDEX.md) for living vs historical docs and [`docs/operations/deployment-log.md`](docs/operations/deployment-log.md) for the latest deployment/agent change log.
 
 See [`DEPLOY.md`](DEPLOY.md) for the canonical environment, backup, migration,
 blue-green deployment, rollback, and verification procedure. Do not deploy with

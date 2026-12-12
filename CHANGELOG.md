@@ -1,3 +1,11 @@
+## 2026-12-12 — Live QA fixes, R2 env restoration, and KlikQRIS PG integration
+
+- Resolved live browser QA regressions across `/app/time` (dynamic `Task *` label, empty-task required guidance, immediate Edit modal close on delete), `/app/activities` (replaced redirect stub with paginated `activity_logs` Server Component + updated wiring tests), React Hydration `#418` (`timeZone: "UTC"` on questionnaires/notes dates + `suppressHydrationWarning`), Prompt Studio live history/quota updates, Task detail sync & singular selection copy, topbar workspace `aria-label`, and English i18n leaks (`AppShell` skip-link, note delete cancel button, dynamic `generateMetadata`).
+- Restored Cloudflare R2 workspace logo serving in production: added `koobikel.com` / `*.koobikel.com` to `next.config.ts` `images.remotePatterns`, `onError` fallback in `WorkspaceBrandingForm`, `R2_CONFIGURED` guard + error logging in `/api/public/workspace-logo/[workspaceId]`, and restored missing `R2_*` / `CRON_SECRET` / `KLIKQRIS_*` backfill in `scripts/operations/cubiqlo_blue_green_deploy.sh` (`7529692c`).
+- Migrated payment gateway from Pakasir to KlikQRIS (`08224723`) and updated `src/lib/klikqris.ts` + tests to default to **PG KlikQRIS** (`/api/qris/create` with `callback_url` and `/api/qris/status/{orderId}`), retaining **MY PG** (`/api/qrisv2/*`) behind `KLIKQRIS_MODE=mypg` (`6a5ec2e3`).
+- Updated living documentation (`AGENTS.md`, `README.md`, `DEPLOY.md`, `.env.example`), added `docs/INDEX.md`, fixed `app.cubiqlo.com` label text in `/app/docs/landing-page`, and recorded full runtime handoff notes in `docs/operations/deployment-log.md`.
+- Production release: `cubiqlo-prod:sha-08224723-pgqris-202612120524` live on `cubiqlo-new-app-next-green17` (`cubiqlo-new-app-next-green16` retained stopped for rollback; idle `green3`–`green7` stopped).
+
 ## 2026-10-29 — Standalone blog and landing footer polish
 
 - Launched and polished the standalone WordPress publication at `blog.cubiqlo.com` with isolated database/storage, custom Cubiqlo theme, sticky responsive navigation, category/search/archive routes, pagination, branded 404, related insights, contextual CTA, and generated cover images for all posts.
