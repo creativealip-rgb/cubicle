@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Plus, Pin, Calendar, Bell, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ export function NoteEditorDialog({
   lang?: string;
   createAction: (formData: FormData) => Promise<void>;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [recurrence, setRecurrence] = useState<RecurrenceRule>("none");
@@ -36,11 +38,19 @@ export function NoteEditorDialog({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setPending(true);
     try {
-      const formData = new FormData(e.currentTarget);
+      const formData = new FormData(form);
       await createAction(formData);
+      form.reset();
+      setRecurrence("none");
+      setNotify7d(false);
+      setNotify3d(false);
+      setNotify1d(false);
+      setPinned(false);
       setOpen(false);
+      router.refresh();
     } finally {
       setPending(false);
     }
@@ -61,8 +71,8 @@ export function NoteEditorDialog({
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             {isEn
-              ? "Capture ideas, personal todos, or reminders safely in this workspace."
-              : "Simpan ide, to-do pribadi, atau pengingat secara aman di workspace ini."}
+              ? "Capture ideas, personal todos, or reminders safely across your account."
+              : "Simpan ide, to-do pribadi, atau pengingat secara aman di akun Anda."}
           </DialogDescription>
         </DialogHeader>
 

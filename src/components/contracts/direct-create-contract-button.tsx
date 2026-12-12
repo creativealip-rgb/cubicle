@@ -26,11 +26,11 @@ export function DirectCreateContractButton({
       const contractNumber = await getProposedContractNumber(workspaceId);
       const res = await createContract({
         workspaceId,
-        clientName: "Klien Baru",
+        clientName: t("Klien Baru", "New Client"),
         clientEmail: null,
         contractNumber: contractNumber || `CTR-${Date.now()}`,
-        title: "Kontrak Kerja Sama",
-        body: "## 1. Lingkup Pekerjaan\nDeskripsi lingkup pekerjaan dan deliverables...",
+        title: t("Kontrak Kerja Sama", "Service Agreement"),
+        body: t("## 1. Lingkup Pekerjaan\nDeskripsi lingkup pekerjaan dan deliverables...", "## 1. Scope of Work\nDescribe the project scope and deliverables..."),
       });
       if ("id" in res) {
         router.push(`/app/contracts/${res.id}/edit`);

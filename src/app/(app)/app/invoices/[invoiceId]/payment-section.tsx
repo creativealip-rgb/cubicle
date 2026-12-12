@@ -37,6 +37,26 @@ interface Payment {
   createdAt: string;
 }
 
+function formatPaymentMethod(method: string | null | undefined, t: (idStr: string, enStr: string) => string): string {
+  if (!method) return "N/A";
+  const key = method.trim().toLowerCase();
+  const map: Record<string, [string, string]> = {
+    bank_transfer: ["Transfer Bank", "Bank Transfer"],
+    cash: ["Tunai", "Cash"],
+    e_wallet: ["E-Wallet", "E-Wallet"],
+    ewallet: ["E-Wallet", "E-Wallet"],
+    qris: ["QRIS", "QRIS"],
+    credit_card: ["Kartu Kredit", "Credit Card"],
+    other: ["Lainnya", "Other"],
+  };
+  if (map[key]) return t(map[key][0], map[key][1]);
+  return method
+    .split(/[\s_]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 export function PaymentSection({
   invoiceId,
   payments,
@@ -131,7 +151,7 @@ export function PaymentSection({
                 </span>
               </div>
               <span className="text-xs text-muted-foreground">
-                {p.method || "N/A"}
+                {formatPaymentMethod(p.method, t)}
               </span>
             </div>
           ))}

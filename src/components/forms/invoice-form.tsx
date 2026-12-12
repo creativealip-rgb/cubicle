@@ -94,6 +94,7 @@ export function InvoiceForm({ mode, defaultValues, clients, projects, templates,
   const [clientSearch, setClientSearch] = useState("");
   const startsSourceBacked = Boolean(scopedProjectId || defaultValues?.projectId || initialItems.some((item) => item.sourceId));
   const [items, setItems] = useState(initialItems.length ? initialItems : startsSourceBacked ? [] : [{ description: "", quantity: 1, unitPrice: 0 }]);
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
   const [projectSources, setProjectSources] = useState<Record<string, InvoiceSourceDraft>>({});
   const [dueDateTouched, setDueDateTouched] = useState(Boolean(defaultValues?.dueDate));
 
@@ -352,7 +353,13 @@ export function InvoiceForm({ mode, defaultValues, clients, projects, templates,
                     type="checkbox"
                     checked={selected}
                     onChange={(event) => {
-
+                      if (event.target.checked) {
+                        setItems((prev) =>
+                          prev.length === 1 && !prev[0].description.trim() && Number(prev[0].unitPrice) === 0
+                            ? []
+                            : prev
+                        );
+                      }
                       setSelectedProjectIds((prev) => event.target.checked ? [...prev, project.id] : prev.filter((id) => id !== project.id));
                     }}
                   />
@@ -530,16 +537,46 @@ export function InvoiceForm({ mode, defaultValues, clients, projects, templates,
           <div className="flex items-center justify-between"><Label>{t("Item tagihan *", "Invoice items *")}</Label><Button type="button" size="sm" variant="outline" onClick={() => setItems((prev) => [...prev, { description: "", quantity: 1, unitPrice: 0 }])}>+ {t("Item", "Item")}</Button></div>
           {projectItems.map((item) => (
             <div key={item.projectId} className="rounded-md border bg-muted/20 p-3 text-sm">
-              <div className="flex justify-between gap-3"><span className="font-medium">{item.description}</span><span>{new Intl.NumberFormat("id-ID", { style: "currency", currency: form.currency }).format(item.unitPrice)}</span></div>
-              {item.originalCurrency !== form.currency && item.conversionRate !== null && <p className="mt-1 text-xs text-muted-foreground">{item.originalCurrency} {item.originalAmount.toLocaleString("id-ID")} × {item.conversionRate.toLocaleString("id-ID")}</p>}
+              <div className="flex justify-between gap-3"><span className="font-medium">{item.description}</span><span>{new Intl.NumberFormat(lang === "en" ? "en-US" : "id-ID", { style: "currency", currency: form.currency, maximumFractionDigits: form.currency === "IDR" ? 0 : 2 }).format(item.unitPrice)}</span></div>
+              {item.originalCurrency !== form.currency && item.conversionRate !== null && <p className="mt-1 text-xs text-muted-foreground">{item.originalCurrency} {item.originalAmount.toLocaleString(lang === "en" ? "en-US" : "id-ID")} × {item.conversionRate.toLocaleString(lang === "en" ? "en-US" : "id-ID")}</p>}
             </div>
           ))}
           {items.map((item, index) => (
             <div key={index} className="grid grid-cols-[minmax(0,1fr)_64px_100px_36px] gap-2">
               <Input aria-label={t(`Deskripsi item ${index + 1}`, `Item ${index + 1} description`)} placeholder={t("Deskripsi", "Description")} value={item.description} onChange={(e) => setItems((prev) => prev.map((row, i) => i === index ? { ...row, description: e.target.value } : row))} />
-              <Input aria-label={t(`Jumlah item ${index + 1}`, `Item ${index + 1} quantity`)} type="number" min="0.01" step="0.01" value={item.quantity} onChange={(e) => setItems((prev) => prev.map((row, i) => i === index ? { ...row, quantity: Number(e.target.value) } : row))} />
+              <Input
+                aria-label={t(`Jumlah item ${index + 1}`, `Item ${index + 1} quantity`)}
+                type="text"
+                inputMode="decimal"
+                value={quantityDrafts[index] ?? String(item.quantity)}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^0-9.,]/g, "");
+                  setQuantityDrafts((prev) => ({ ...prev, [index]: raw }));
+                  const parsed = Number(raw.replace(",", "."));
+                  if (Number.isFinite(parsed) && parsed > 0) {
+                    setItems((prev) => prev.map((row, i) => i === index ? { ...row, quantity: parsed } : row));
+                  }
+                }}
+                onBlur={() => {
+                  setQuantityDrafts((prev) => {
+                    const next = { ...prev };
+                    delete next[index];
+                    return next;
+                  });
+                }}
+              />
               <Input aria-label={t(`Harga item ${index + 1}`, `Item ${index + 1} price`)} type="number" min="0" step="1" value={item.unitPrice} onChange={(e) => setItems((prev) => prev.map((row, i) => i === index ? { ...row, unitPrice: Number(e.target.value) } : row))} />
-              <Button type="button" variant="ghost" size="icon" disabled={items.length === 1} onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))}>×</Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t(`Hapus item ${index + 1}`, `Remove item ${index + 1}`)}
+                disabled={items.length === 1 && projectItems.length === 0}
+                onClick={() => {
+                  setQuantityDrafts({});
+                  setItems((prev) => prev.filter((_, i) => i !== index));
+                }}
+              >×</Button>
             </div>
           ))}
           {(() => {

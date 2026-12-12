@@ -10,6 +10,10 @@ describe("invoice payment reconciliation", () => {
     expect(reconcileInvoicePaymentState({ total: 1000, paid: 400, workflowStatus: "sent" })).toEqual({ paymentState: "partial", status: "sent", remaining: 600 });
   });
 
+  it("promotes draft invoice to sent on partial payment", () => {
+    expect(reconcileInvoicePaymentState({ total: 1000, paid: 400, workflowStatus: "draft" })).toEqual({ paymentState: "partial", status: "sent", remaining: 600 });
+  });
+
   it("marks full payment as paid", () => {
     expect(reconcileInvoicePaymentState({ total: 1000, paid: 1000, workflowStatus: "sent" })).toEqual({ paymentState: "paid", status: "paid", remaining: 0 });
   });

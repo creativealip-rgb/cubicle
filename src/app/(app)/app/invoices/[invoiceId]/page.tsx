@@ -227,7 +227,9 @@ export default async function InvoiceDetailPage({
         ? "paid"
         : isPaid
           ? "paid"
-          : inv.status;
+          : totalPaid > 0
+            ? "partial"
+            : inv.status;
   const voidable =
     !["cancelled", "archived"].includes(inv.status) &&
     (inv.status === "paid" || totalPaid > 0);

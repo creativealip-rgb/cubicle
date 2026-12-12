@@ -62,11 +62,13 @@ function getMonthYearHeader(dateStr: string, isId: boolean) {
 
 export function JournalList({
   entries,
+  totalCount,
   tab,
   actions,
   lang = "id",
 }: {
   entries: JournalEntry[];
+  totalCount?: number;
   tab: "active" | "archived";
   actions: {
     archive: (formData: FormData) => Promise<void>;
@@ -220,7 +222,7 @@ export function JournalList({
 
       <p className="text-xs text-muted-foreground">
         {isId ? "Menampilkan" : "Showing"} {filtered.length}{" "}
-        {isId ? "dari" : "of"} {entries.length} {isId ? "entri" : "entries"}
+        {isId ? "dari" : "of"} {Boolean(search || selectedTag || selectedMood) ? entries.length : (totalCount ?? entries.length)} {isId ? "entri" : "entries"}
         {search && ` · “${search}”`}
         {selectedTag && ` · #${selectedTag}`}
         {selectedMood && ` · ${selectedMood}`}

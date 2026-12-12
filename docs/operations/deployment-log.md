@@ -1,5 +1,16 @@
 # Deployment Log
 
+## 12 December 2026 (Batch 2) — Cubiqlo Labs 3 Full QA Fixes
+
+- **Summary of Fixes:**
+  - **Booking & Calendar:** `src/lib/actions/appointments.ts`, `src/components/calendar/public-booking-form.tsx`, `src/components/calendar/booking-slug-header-widget.tsx`, `src/components/calendar/availability-rule-form.tsx`.
+  - **Documents (Proposal / Contract / Questionnaire):** `src/app/(app)/app/proposals/[proposalId]/edit/page.tsx`, `src/components/documents/document-block-editor.tsx`, `src/components/contracts/contract-public-view.tsx`, `src/components/proposals/direct-create-proposal-button.tsx`, `src/components/contracts/direct-create-contract-button.tsx`, `src/app/(app)/app/questionnaires/new/page.tsx`.
+  - **Invoices & Reports:** `src/lib/invoice-payment-reconciliation.ts`, `src/lib/invoice-payment-reconciliation.test.ts`, `src/lib/status-badge.tsx`, `src/app/(app)/app/invoices/[invoiceId]/page.tsx`, `src/app/(app)/app/invoices/[invoiceId]/payment-section.tsx`, `src/components/forms/invoice-form.tsx`, `src/lib/time-reporting.ts`, `src/app/(app)/app/reports/page.tsx`.
+  - **Notes, Journal, Timer, Services & Tasks:** `src/app/(app)/app/personal/page.tsx`, `src/components/notes/note-editor-dialog.tsx`, `src/app/(app)/app/journal/page.tsx`, `src/components/journal/journal-composer-dialog.tsx`, `src/components/journal/journal-list.tsx`, `src/lib/actions/time.ts`, `src/components/time/tracker-status-card.tsx`, `src/components/time/time-route-content.tsx`, `src/components/services/service-catalog.tsx`, `src/components/tasks/task-detail-sheet.tsx`.
+- **Quality Gates Passed:** `npm run lint` (0 errors), `npx tsc --noEmit` (0 errors), `npm test` (full Vitest suite), and `npm run build` (Next.js 16.4.5 production build).
+- **Deploy Slot:** Cut over via `/usr/local/sbin/koobikel-traefik-switch` to `cubiqlo-new-app-next-green18`; `cubiqlo-new-app-next-green17` retained stopped for rollback.
+- **Note for Root:** `git push origin main` still awaits root/GitHub credentials on host.
+
 ## 12 December 2026 — QA bugfixes, R2 restoration, KlikQRIS PG fix, and docs sync
 
 - **Commits (`main`):**

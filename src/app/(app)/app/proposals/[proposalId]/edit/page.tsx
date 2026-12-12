@@ -81,8 +81,12 @@ export default async function ProposalEditPage({ params }: { params: Promise<{ p
         companyName: proposal.companyName,
         validUntil: proposal.validUntil,
         status: proposal.status,
-        downPaymentPercent: Number(proposal.downPaymentPercent),
-        taxRate: Number(proposal.tax) / Number(proposal.subtotal || 1) * 100,
+        downPaymentPercent: Number.isFinite(Number(proposal.downPaymentPercent)) ? Number(proposal.downPaymentPercent) : 0,
+        taxRate: (() => {
+          const subtotalNum = Number(proposal.subtotal) || 0;
+          const taxNum = Number(proposal.tax) || 0;
+          return subtotalNum > 0 ? Math.round((taxNum / subtotalNum) * 10000) / 100 : 0;
+        })(),
         currency: proposal.currency,
         lineItems: (proposal.lineItems as Array<{ description: string; quantity?: number; unitPrice?: number; amount?: number }> ?? []).map((li) => ({
           description: li.description,

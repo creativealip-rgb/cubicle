@@ -25,14 +25,14 @@ export function DirectCreateProposalButton({
     try {
       const proposal = await createProposal({
         workspaceId,
-        clientName: "Klien Baru",
-        title: "Proposal Proyek",
+        clientName: t("Klien Baru", "New Client"),
+        title: t("Proposal Proyek", "Project Proposal"),
         currency: "IDR",
         taxRate: 0,
         downPaymentPercent: 50,
         lineItems: [
           {
-            description: "Layanan Utama",
+            description: t("Layanan Utama", "Main Service"),
             quantity: 1,
             unitPrice: 0,
             amount: 0,

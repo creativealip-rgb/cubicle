@@ -116,10 +116,15 @@ export function ContractPublicView({
 
         <div className="bg-card rounded-2xl border border-border/80 shadow-lg overflow-hidden">
           <div className="border-b border-border/60 bg-muted/10 px-6 sm:px-8 py-5">
-            <div className="flex items-center gap-2 mb-1.5">
+            <div className="flex items-center gap-2 flex-wrap mb-1.5">
               <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider px-2 py-0 h-5 border-primary/40 bg-primary/5 text-primary">
                 {t("Dokumen Kontrak Perjanjian", "Contract Agreement Document")}
               </Badge>
+              {contract.contractNumber && (
+                <Badge variant="secondary" className="font-mono text-[10px] font-semibold px-2 py-0 h-5">
+                  {contract.contractNumber}
+                </Badge>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{getLocalizedTitle(contract.title)}</h1>
             {(contract.clientName || contract.clientEmail) && (

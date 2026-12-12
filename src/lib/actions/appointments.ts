@@ -294,15 +294,15 @@ export async function createPublicAppointment(
     throw new Error("End time must be after start time");
   }
 
-  // Check workspace exists and has booking enabled
+  // Check workspace exists and has booking enabled (via bookingSlug or workspace slug)
   const [ws] = await db
-    .select({ id: workspaces.id, bookingSlug: workspaces.bookingSlug, name: workspaces.name })
+    .select({ id: workspaces.id, bookingSlug: workspaces.bookingSlug, slug: workspaces.slug, name: workspaces.name })
     .from(workspaces)
     .where(eq(workspaces.id, parsed.workspaceId))
     .limit(1);
 
   if (!ws) throw new Error("Workspace not found");
-  if (!ws.bookingSlug) throw new Error("Booking not enabled for this workspace");
+  if (!ws.bookingSlug && !ws.slug) throw new Error("Booking not enabled for this workspace");
 
   // Find a user to assign (first owner/member)
   // For simplicity, use the workspace owner; in production, match against availability

@@ -30,6 +30,8 @@ export function invoiceStatusVariant(status: string, lang?: Lang): StatusBadgeCo
       return { variant: "info", label: tr(lang, "Dilihat", "Viewed") };
     case "overdue":
       return { variant: "destructive", label: tr(lang, "Terlambat", "Overdue") };
+    case "partial":
+      return { variant: "warning", label: tr(lang, "Dibayar Sebagian", "Partially Paid") };
     case "paid":
       return { variant: "success", label: tr(lang, "Lunas", "Paid") };
     case "payment due":

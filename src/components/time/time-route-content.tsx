@@ -15,7 +15,8 @@ import Link from "next/link";
 
 import { TimePageShell } from "@/components/time/time-header";
 import { Card, CardContent } from "@/components/ui/card";
-import { Clock, Briefcase, Zap } from "lucide-react";
+import { Clock, Briefcase } from "lucide-react";
+import { TrackerStatusCard } from "@/components/time/tracker-status-card";
 
 function formatDurationMinutes(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -261,27 +262,18 @@ export async function TimeRouteContent({ mode, view = "daily", selectedDate = lo
           </CardContent>
         </Card>
 
-        <Card className="col-span-2 rounded-xl border bg-card shadow-none sm:col-span-1">
-          <CardContent className="p-3.5 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                {t("Status Tracker", "Tracker Status")}
-              </p>
-              <div className="mt-0.5 flex items-center gap-1.5">
-                <span className={`inline-block h-2 w-2 rounded-full ${activeTimer ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground"}`} />
-                <span className="text-sm font-bold text-foreground">
-                  {activeTimer ? (activeTimer.projectName || t("Timer Aktif", "Timer Running")) : t("Siap Digunakan", "Ready")}
-                </span>
-              </div>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {activeTimer ? (activeTimer.taskTitle || activeTimer.description || t("Melacak durasi...", "Tracking...")) : t("Mulai timer atau log manual", "Start timer or log manual")}
-              </p>
-            </div>
-            <div className="h-9 w-9 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center shrink-0">
-              <Zap className="h-4 w-4" />
-            </div>
-          </CardContent>
-        </Card>
+        <TrackerStatusCard
+          initialActiveTimer={
+            activeTimer
+              ? {
+                  id: activeTimer.id,
+                  projectName: activeTimer.projectName,
+                  taskTitle: activeTimer.taskTitle,
+                  description: activeTimer.description,
+                }
+              : null
+          }
+        />
       </div>
 
       {mode === "timer" && (

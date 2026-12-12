@@ -17,6 +17,7 @@ interface PublicBookingFormProps {
   workspace: {
     id: string;
     name: string;
+    slug?: string | null;
     bookingSlug: string | null;
     bookingMeetingPlatform?: string | null;
     bookingMeetingLink?: string | null;
@@ -129,7 +130,7 @@ export function PublicBookingForm({
                 startTime,
                 endTime,
               });
-              const targetSlug = workspace.bookingSlug || workspace.id;
+              const targetSlug = workspace.bookingSlug || workspace.slug || workspace.id;
               window.location.href = `/booking/${targetSlug}?success=1`;
             } catch (err) {
               setSubmitting(false);
@@ -189,7 +190,7 @@ export function PublicBookingForm({
           <div className="space-y-1.5">
             <Label htmlFor="booking-date" className="text-xs font-semibold text-foreground flex items-center justify-between">
               <span>{t("Pilih Tanggal", "Select Date")}</span>
-              <span className="text-[11px] font-normal text-muted-foreground">Zona: {timezone}</span>
+              <span className="text-[11px] font-normal text-muted-foreground">{t("Zona", "Timezone")}: {timezone}</span>
             </Label>
             <Input
               id="booking-date"

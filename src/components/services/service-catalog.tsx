@@ -313,7 +313,7 @@ export function ServiceCatalog({
             </div>
           </div>
           <Badge variant="outline" className="text-[10px] font-semibold h-5 px-2 rounded-full border-emerald-500/30 bg-emerald-500/10 text-emerald-700">
-            Per Proyek
+            {t("Per Proyek", "Per Project")}
           </Badge>
         </div>
 

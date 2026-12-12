@@ -1181,7 +1181,7 @@ export function TaskDetailSheet({
                                 type="button"
                                 onClick={() => handleCycleSubtaskStatus(st)}
                                 className="shrink-0 flex items-center justify-center cursor-pointer"
-                                title={`Status: ${st.status}. Klik untuk ganti (To Do → In Progress → Done)`}
+                                title={t(`Status: ${st.status}. Klik untuk ganti (To Do → In Progress → Done)`, `Status: ${st.status}. Click to cycle (To Do → In Progress → Done)`)}
                               >
                                 {getSubtaskStatusIcon(st.status)}
                               </button>
@@ -1226,7 +1226,7 @@ export function TaskDetailSheet({
                                 type="button"
                                 onClick={() => handleOpenDrillDownSubtask(st)}
                                 className="flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-muted/60 hover:bg-muted border border-border/60 transition-colors cursor-pointer"
-                                title={assignedMember ? assignedMember.name || assignedMember.email || "Assignee" : "Tugaskan anggota"}
+                                title={assignedMember ? assignedMember.name || assignedMember.email || t("Penanggung jawab", "Assignee") : t("Tugaskan anggota", "Assign member")}
                               >
                                 {assignedMember ? (
                                   <>

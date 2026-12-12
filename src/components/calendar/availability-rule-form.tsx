@@ -66,7 +66,7 @@ export function AvailabilityRuleForm() {
       if (createdCount === 0) {
         toast.error(t("Slot waktu sudah ada sebelumnya", "Availability slots already exist"));
       } else {
-        toast.success(t(`${createdCount} aturan ketersediaan ditambahkan`, `${createdCount} availability rules added`));
+        toast.success(t(`${createdCount} aturan ketersediaan ditambahkan`, `${createdCount} availability ${createdCount === 1 ? "rule" : "rules"} added`));
         setOpen(false);
         setSlots([{ startTime: "09:00", endTime: "17:00" }]);
         refresh();

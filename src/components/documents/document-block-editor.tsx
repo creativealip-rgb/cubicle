@@ -395,6 +395,13 @@ export function DocumentBlockEditor({
   const initialActiveTab = urlTab === "settings" || urlTab === "publish" ? urlTab : "build";
   const [activeTab, setActiveTabState] = useState<"build" | "settings" | "publish">(initialActiveTab);
 
+  const blocksRef = useRef<DocumentBlock[]>(blocks);
+  const dirtyRef = useRef<boolean>(dirty);
+  useEffect(() => {
+    blocksRef.current = blocks;
+    dirtyRef.current = dirty;
+  }, [blocks, dirty]);
+
   const setActiveTab = useCallback(
     (tab: "build" | "settings" | "publish") => {
       setActiveTabState(tab);
@@ -442,8 +449,8 @@ export function DocumentBlockEditor({
       : documentMeta?.validUntil
       ? new Date(documentMeta.validUntil).toISOString().split("T")[0]
       : "",
-    taxRate: proposalMeta?.taxRate ?? 0,
-    downPaymentPercent: proposalMeta?.downPaymentPercent ?? 0,
+    taxRate: Number.isFinite(Number(proposalMeta?.taxRate)) ? Number(proposalMeta?.taxRate) : 0,
+    downPaymentPercent: Number.isFinite(Number(proposalMeta?.downPaymentPercent)) ? Number(proposalMeta?.downPaymentPercent) : 0,
     lineItems: proposalMeta?.lineItems?.length
       ? proposalMeta.lineItems
       : [{ description: "Services Deliverable", quantity: 1, unitPrice: 0 }],
@@ -535,7 +542,7 @@ export function DocumentBlockEditor({
     proposalMeta?.id ||
     documentMeta?.id ||
     "";
-  const baseUrl = customOrigin || "https://koobikel.com";
+  const baseUrl = customOrigin || "https://app.koobikel.com";
   const sharePath = kind === "proposal" ? `/proposal/${effectiveDocId}` : `/contract/${effectiveDocId}`;
   const fullShareUrl = effectiveDocId ? `${baseUrl}${sharePath}` : "";
 
@@ -563,15 +570,19 @@ export function DocumentBlockEditor({
   };
 
   const save = useCallback(async () => {
-    if (!dirty || saving || stale) return;
+    if (!dirtyRef.current || saving || stale) return;
+    const snapshot = blocksRef.current;
     setSaving(true);
     try {
-      const result = (await saveBlocks(blocks, revision.current)) as { contentRevision?: number } | null | undefined;
+      const result = (await saveBlocks(snapshot, revision.current)) as { contentRevision?: number } | null | undefined;
       if (result && typeof result.contentRevision === "number") {
         revision.current = result.contentRevision;
         setStale(false);
       }
-      setDirty(false);
+      if (blocksRef.current === snapshot) {
+        dirtyRef.current = false;
+        setDirty(false);
+      }
     } catch (error) {
       setStale(true);
       const msg = error instanceof Error ? error.message : "";
@@ -581,7 +592,7 @@ export function DocumentBlockEditor({
     } finally {
       setSaving(false);
     }
-  }, [blocks, dirty, saveBlocks, saving, stale]);
+  }, [saveBlocks, saving, stale]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -594,6 +605,13 @@ export function DocumentBlockEditor({
     };
   }, [blocks, dirty, save]);
 
+  useEffect(() => {
+    if (activeTab !== "build" && dirtyRef.current && !saving && !stale) {
+      if (timer.current) clearTimeout(timer.current);
+      void save();
+    }
+  }, [activeTab, save, saving, stale]);
+
   async function handleSaveSettings(e?: React.FormEvent) {
     if (e) e.preventDefault();
     if (!onUpdateMeta) return;
@@ -603,6 +621,10 @@ export function DocumentBlockEditor({
     }
     setSavingMeta(true);
     try {
+      if (dirtyRef.current && !saving && !stale) {
+        if (timer.current) clearTimeout(timer.current);
+        await save();
+      }
       const payload: Record<string, unknown> = {
         title: metaState.title,
         clientId: metaState.clientId || null,
@@ -678,14 +700,12 @@ export function DocumentBlockEditor({
   function update(id: string, content: string) {
     const next = blocks.map((block) => (block.id === id ? { ...block, content } : block));
     setBlocks(next);
-
     setDirty(true);
   }
 
   function updateBlock(id: string, patch: Partial<DocumentBlock>) {
     const next = blocks.map((block) => (block.id === id ? { ...block, ...patch } : block));
     setBlocks(next);
-
     setDirty(true);
   }
 
@@ -1230,6 +1250,50 @@ export function DocumentBlockEditor({
               }`}
             >
               {livePreviewMode ? (
+                (() => {
+                  const previewCurrency = proposalMeta?.currency || "IDR";
+                  const formatPreviewMoney = (val: number) =>
+                    new Intl.NumberFormat(lang === "en" ? "en-US" : "id-ID", {
+                      style: "currency",
+                      currency: previewCurrency,
+                      maximumFractionDigits: previewCurrency === "IDR" ? 0 : 2,
+                    }).format(val);
+                  let tableSubtotal = 0;
+                  for (const blk of blocks) {
+                    if (blk.type !== "table" || !blk.rows || blk.rows.length <= 1) continue;
+                    const hdr = blk.rows[0] ?? [];
+                    const isPriceTbl =
+                      hdr.some((cell) => /qty|price|harga|biaya|rate|amount|nominal/i.test(cell)) ||
+                      (hdr.length === 3 && /qty/i.test(hdr[1] || ""));
+                    if (!isPriceTbl) continue;
+                    for (let r = 1; r < blk.rows.length; r++) {
+                      const row = blk.rows[r];
+                      if (row.length >= 3) {
+                        const qty = parseFloat(String(row[1] ?? "").replace(/[^0-9.-]+/g, "")) || 0;
+                        const price = parseFloat(String(row[2] ?? "").replace(/[^0-9.-]+/g, "")) || 0;
+                        tableSubtotal += qty * price;
+                      }
+                    }
+                  }
+                  const activeSubtotal = tableSubtotal > 0 ? tableSubtotal : lineItemsSubtotal;
+                  const activeTaxRate = Number(metaState.taxRate) || 0;
+                  const activeTax = activeSubtotal * (activeTaxRate / 100);
+                  const activeTotal = activeSubtotal + activeTax;
+                  const activeDpPercent = Number(metaState.downPaymentPercent) || 0;
+                  const activeDpAmount = activeTotal * (activeDpPercent / 100);
+                  const liveValues: DocumentPlaceholderValues = {
+                    ...placeholderValues,
+                    client_name: metaState.clientName || placeholderValues.client_name,
+                    client_email: metaState.clientEmail || placeholderValues.client_email,
+                    company_name: metaState.companyName || placeholderValues.company_name,
+                    contract_number: metaState.contractNumber || placeholderValues.contract_number,
+                    subtotal: activeSubtotal > 0 ? formatPreviewMoney(activeSubtotal) : placeholderValues.subtotal,
+                    tax: activeTax > 0 ? formatPreviewMoney(activeTax) : placeholderValues.tax,
+                    total_amount: activeTotal > 0 ? formatPreviewMoney(activeTotal) : placeholderValues.total_amount,
+                    contract_value: activeTotal > 0 ? formatPreviewMoney(activeTotal) : placeholderValues.contract_value,
+                    down_payment: activeDpAmount > 0 ? formatPreviewMoney(activeDpAmount) : placeholderValues.down_payment,
+                  };
+                  return (
                 <div className="space-y-6">
                   <PublicDocumentHeader
                     badgeLabel={kind === "proposal" ? "Official Proposal" : "Official Contract"}
@@ -1239,22 +1303,62 @@ export function DocumentBlockEditor({
                     workspaceLogoUrl={workspaceLogoUrl || null}
                   />
 
-                  <div className="rounded-2xl border border-border/80 bg-background p-6 sm:p-10 shadow-sm min-h-[700px]">
-                    <div className="mb-4 pb-3 border-b border-border/60 flex items-center justify-between">
-                      <Badge variant="outline" className="text-[10px] font-bold tracking-wider uppercase text-primary border-primary/30">
-                        {kind === "proposal" ? "Live Proposal Preview" : "Live Contract Preview"}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">{blocks.length} blocks rendered</span>
-                    </div>
-                    <div className="space-y-4 break-words [overflow-wrap:anywhere]">
-                      {blocks.map((block) => (
-                        <div key={block.id} className="text-sm text-foreground">
-                          {renderDocumentBlockHtml(block, placeholderValues)}
+                  <div className="rounded-2xl border border-border/80 bg-background p-6 sm:p-10 shadow-sm min-h-[700px] flex flex-col justify-between gap-6">
+                    <div>
+                      <div className="mb-4 pb-3 border-b border-border/60 flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant="outline" className="text-[10px] font-bold tracking-wider uppercase text-primary border-primary/30">
+                            {kind === "proposal" ? "Live Proposal Preview" : "Live Contract Preview"}
+                          </Badge>
+                          {kind === "contract" && metaState.contractNumber && (
+                            <Badge variant="secondary" className="font-mono text-[10px] font-semibold">
+                              {metaState.contractNumber}
+                            </Badge>
+                          )}
                         </div>
-                      ))}
+                        <span className="text-xs text-muted-foreground">{blocks.length} blocks rendered</span>
+                      </div>
+                      <div className="space-y-4 break-words [overflow-wrap:anywhere]">
+                        {((placeholderValues: DocumentPlaceholderValues) =>
+                          blocks.map((block) => (
+                            <div key={block.id} className="text-sm text-foreground">
+                              {renderDocumentBlockHtml(block, placeholderValues)}
+                            </div>
+                          ))
+                        )(liveValues)}
+                      </div>
                     </div>
+
+                    {kind === "proposal" && activeTotal > 0 && (
+                      <div className="border-t border-border/60 pt-5">
+                        <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-1.5 text-xs max-w-xs ml-auto">
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Subtotal</span>
+                            <span className="font-mono font-medium">{formatPreviewMoney(activeSubtotal)}</span>
+                          </div>
+                          {activeTax > 0 && (
+                            <div className="flex justify-between text-muted-foreground">
+                              <span>{t(`Pajak (${activeTaxRate}%)`, `Tax (${activeTaxRate}%)`)}</span>
+                              <span className="font-mono font-medium">{formatPreviewMoney(activeTax)}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between font-bold text-sm text-foreground border-t border-border/60 pt-1.5">
+                            <span>{t("Total Estimasi", "Total Estimate")}</span>
+                            <span className="font-mono text-primary">{formatPreviewMoney(activeTotal)}</span>
+                          </div>
+                          {activeDpPercent > 0 && (
+                            <div className="flex justify-between text-amber-600 font-medium pt-0.5">
+                              <span>{t(`Uang Muka / DP (${activeDpPercent}%)`, `Down Payment (${activeDpPercent}%)`)}</span>
+                              <span className="font-mono">{formatPreviewMoney(activeDpAmount)}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
+                  );
+                })()
               ) : (
                 <div
                   onDragOver={(e) => {
@@ -2035,7 +2139,7 @@ export function DocumentBlockEditor({
                   </Label>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-mono text-muted-foreground bg-muted px-2.5 py-2 rounded-lg border border-border/60 whitespace-nowrap">
-                      https://koobikel.com/{kind === "proposal" ? "proposal" : "contract"}/
+                      {baseUrl}/{kind === "proposal" ? "proposal" : "contract"}/
                     </span>
                     <Input
                       id="document-custom-slug"

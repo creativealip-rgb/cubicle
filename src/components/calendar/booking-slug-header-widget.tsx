@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppTransition } from "@/lib/transition-provider";
 import { toast } from "sonner";
 import { Copy, ExternalLink, Link2, Check, Settings2 } from "lucide-react";
@@ -40,12 +40,19 @@ export function BookingSlugHeaderWidget({
 
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [origin, setOrigin] = useState("https://app.koobikel.com");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setOrigin(window.location.origin);
+    }
+  }, []);
 
   const publicUrl = useMemo(() => {
     const clean = normalizeSlug(defaultSlug || workspaceSlug || "");
     if (!clean) return null;
-    return `https://koobikel.com/booking/${clean}`;
-  }, [defaultSlug, workspaceSlug]);
+    return `${origin}/booking/${clean}`;
+  }, [defaultSlug, workspaceSlug, origin]);
 
 
 
@@ -148,7 +155,7 @@ export function BookingSlugHeaderWidget({
                   <Label className="text-xs font-semibold text-foreground">{t("Slug URL", "URL Slug")}</Label>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-mono text-muted-foreground bg-muted px-2.5 py-2 rounded-lg border border-border/60 whitespace-nowrap">
-                      https://koobikel.com/booking/
+                      {origin}/booking/
                     </span>
                     <Input
                       value={isFreePlan ? (workspaceSlug || slug) : slug}

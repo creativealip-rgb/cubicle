@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { getCurrentLang, createT } from "@/lib/i18n";
 
 async function getT() {
@@ -235,6 +236,7 @@ export async function startTimer(input: z.infer<typeof startTimerSchema>) {
   });
 
   await writeActivityLog(parsed.workspaceId, user.id, "started_timer", "time_entry", entry.id);
+  revalidatePath("/app/time");
   return entry;
 }
 
@@ -335,6 +337,7 @@ export async function pauseTimer(entryId: string) {
   });
 
   await writeActivityLog(workspaceId, user.id, "paused_timer", "time_entry", entryId);
+  revalidatePath("/app/time");
   return updated;
 }
 
@@ -379,6 +382,7 @@ export async function resumeTimer(entryId: string) {
   });
 
   await writeActivityLog(workspaceId, user.id, "resumed_timer", "time_entry", entryId);
+  revalidatePath("/app/time");
   return updated;
 }
 
@@ -504,6 +508,7 @@ export async function stopTimer(input: z.infer<typeof stopTimerSchema> | string)
   if (!updated) throw new Error("Timer already stopped");
 
   await writeActivityLog(workspaceId, user.id, "stopped_timer", "time_entry", parsed.entryId);
+  revalidatePath("/app/time");
   return updated;
 }
 
@@ -811,6 +816,7 @@ export async function discardTimer(entryId: string) {
 
   await db.delete(timeEntries).where(eq(timeEntries.id, entryId));
   await writeActivityLog(workspaceId, user.id, "discarded_timer", "time_entry", entryId);
+  revalidatePath("/app/time");
   return { success: true as const };
 }
 

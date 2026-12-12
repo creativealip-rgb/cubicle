@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import {
   convertPersonalNoteToTask,
@@ -147,7 +148,7 @@ export default async function PersonalPage({
       notify1d: formData.get("notify1d") === "on",
       pinned: formData.get("pinned") === "on",
     });
-    redirect("/app/personal?tab=open");
+    revalidatePath("/app/personal");
   }
 
   async function updateNote(formData: FormData) {
@@ -232,8 +233,8 @@ export default async function PersonalPage({
         icon={NotebookPen}
         title={t("Catatan Pribadi", "Personal Notes")}
         description={t(
-          "Catatan cepat, to-do pribadi, dan pengingat internal workspace.",
-          "Private notes, quick to-dos, and reminders in this workspace.",
+          "Catatan cepat, to-do pribadi, dan pengingat di seluruh akun Anda.",
+          "Private notes, quick to-dos, and reminders across your account.",
         )}
         actions={
           <NoteEditorDialog lang={lang} createAction={createNote} />

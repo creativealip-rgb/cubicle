@@ -370,6 +370,7 @@ export default async function ReportsPage({
     .select({
       id: invoices.id,
       invoiceNumber: invoices.invoiceNumber,
+      status: invoices.status,
       client: clients.name,
       total: invoices.total,
       currency: invoices.currency,
@@ -381,7 +382,7 @@ export default async function ReportsPage({
     .where(
       and(
         eq(invoices.workspaceId, ws.id),
-        inArray(invoices.status, ["sent", "viewed", "overdue"]),
+        inArray(invoices.status, ["draft", "sent", "viewed", "overdue"]),
       ),
     );
   const receivables: Array<{
@@ -397,6 +398,7 @@ export default async function ReportsPage({
   let unpaidTotal = 0;
   let overdueTotal = 0;
   for (const row of agingRows) {
+    if (row.status === "draft" && Number(row.paid) <= 0.000001) continue;
     const remaining = Math.max(0, Number(row.total) - Number(row.paid));
     if (remaining <= 0.000001) continue;
     const base = convert(
@@ -516,7 +518,12 @@ export default async function ReportsPage({
         lte(effectiveWorkDateSql(timeEntries), period.end),
       ),
     );
-  const timeReport = buildTimeReport(detailedTimeRows);
+  const timeReport = buildTimeReport(detailedTimeRows, {
+    noClient: t("Tanpa klien", "No client"),
+    noProject: t("Tanpa proyek", "No project"),
+    noTask: t("Tanpa tugas", "No task"),
+    member: t("Anggota", "Member"),
+  });
 
   const fxContract = buildReportFxContract({
     baseCurrency,
@@ -597,7 +604,7 @@ export default async function ReportsPage({
       <div className="space-y-4 sm:space-y-6">
         <div className="app-page-header">
           <div className="min-w-0">
-            <h1 className="app-page-title">Statement</h1>
+            <h1 className="app-page-title">{t("Laporan", "Reports")}</h1>
             <p className="app-page-description">
               {t(
                 "Analisis waktu lintas proyek dan anggota.",

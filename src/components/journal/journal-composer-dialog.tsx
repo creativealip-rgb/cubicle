@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ export function JournalComposerDialog({
   lang?: string;
   createAction: (formData: FormData) => Promise<void>;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [selectedMood, setSelectedMood] = useState<string>("😊");
@@ -53,11 +55,16 @@ export function JournalComposerDialog({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setPending(true);
     try {
-      const formData = new FormData(e.currentTarget);
+      const formData = new FormData(form);
       await createAction(formData);
+      form.reset();
+      setBody("");
+      setShowDetails(false);
       setOpen(false);
+      router.refresh();
     } finally {
       setPending(false);
     }

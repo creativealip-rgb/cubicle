@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import {
   countPersonalNotes,
   createPersonalNote,
@@ -115,7 +116,7 @@ export default async function JournalPage({
       notify3d: false,
       notify1d: false,
     });
-    redirect("/app/journal?tab=active");
+    revalidatePath("/app/journal");
   }
 
   async function archiveEntry(formData: FormData) {
@@ -232,6 +233,7 @@ export default async function JournalPage({
         <CardContent className="p-4 sm:p-6">
           <JournalList
             entries={entries}
+            totalCount={totalEntries}
             tab={tab}
             lang={lang}
             actions={{
