@@ -6,7 +6,7 @@ const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 const sync = () => read("src/lib/pakasir-sync.ts");
-const webhook = () => read("src/app/api/webhooks/pakasir/route.ts");
+const webhook = () => read("src/app/api/webhooks/klikqris/route.ts");
 const cronRoute = () => read("src/app/api/cron/pakasir-sync/route.ts");
 
 describe("pakasir-sync missed-webhook recovery wiring", () => {
@@ -19,7 +19,7 @@ describe("pakasir-sync missed-webhook recovery wiring", () => {
 
   it("re-fetches provider detail fail-closed before activating", () => {
     const src = sync();
-    expect(src).toContain("getPakasirTransactionDetail({ txnId })");
+    expect(src).toContain("getKlikQrisTransactionStatus({ orderId: payment.orderId })");
     // The cron must never trust the local pending row alone — only a
     // provider-confirmed "completed" status may activate.
     expect(src).toContain('verifiedStatus !== "completed"');

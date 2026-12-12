@@ -76,8 +76,8 @@ const STATUS_DETAIL: Record<CheckoutStatus, { id: string; en: string } | null> =
     en: "Payment received. Plan or add-on activated automatically.",
   },
   pending: {
-    id: "Kami menunggu konfirmasi pembayaran dari Pakasir. Status akan diperbarui otomatis.",
-    en: "Waiting for Pakasir to confirm payment. Status updates automatically.",
+    id: "Kami menunggu konfirmasi pembayaran QRIS dari KlikQRIS. Status akan diperbarui otomatis.",
+    en: "Waiting for KlikQRIS to confirm your QRIS payment. Status updates automatically.",
   },
   failed: {
     id: "Pembayaran tidak berhasil. Silakan coba checkout lagi.",

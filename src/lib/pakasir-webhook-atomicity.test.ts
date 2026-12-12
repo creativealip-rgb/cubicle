@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const webhookSource = readFileSync(
-  join(process.cwd(), "src/app/api/webhooks/pakasir/route.ts"),
+  join(process.cwd(), "src/app/api/webhooks/klikqris/route.ts"),
   "utf8",
 );
 const syncSource = readFileSync(

@@ -6,7 +6,7 @@ const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 const sync = () => read("src/lib/pakasir-sync.ts");
-const provider = () => read("src/lib/pakasir.ts");
+const provider = () => read("src/lib/klikqris.ts");
 
 function expirySection() {
   const src = sync();
@@ -17,8 +17,8 @@ function expirySection() {
 describe("Pakasir payment expiry: stale pending rows close out as expired, never activate", () => {
   it("provider status 'expired' triggers a pending -> expired update and returns outcome expired", () => {
     const section = expirySection();
-    expect(section).toContain('verifiedStatus === "canceled"');
-    expect(section).toContain('.set({ status: "expired"');
+    expect(section).toContain('verifiedStatus === "expired"');
+    expect(section).toMatch(/\.set\(\{\s*status: "expired"/);
     expect(section).toMatch(/outcome: "expired" as const/);
   });
 
@@ -35,15 +35,15 @@ describe("Pakasir payment expiry: stale pending rows close out as expired, never
 
   it("a provider-supplied expired_at in the past expires the row even when status reads completed", () => {
     const section = expirySection();
-    expect(section).toContain("transaction?.expired_at");
-    expect(section).toContain("new Date(transaction.expired_at)");
-    expect(section).toMatch(/expiredAt\.getTime\(\) <= Date\.now\(\)/);
+    expect(section).toContain("transaction.expired_at");
+    expect(section).toContain("parseKlikQrisTimestamp(transaction.expired_at, transaction.created_at)");
+    expect(section).toMatch(/parsedExpiredAt\.getTime\(\) <= Date\.now\(\)/);
   });
 
   it("expired_at check runs BEFORE any activation work", () => {
     const src = sync();
-    const statusExpiry = src.indexOf('verifiedStatus === "canceled"');
-    const timeExpiry = src.indexOf("transaction?.expired_at");
+    const statusExpiry = src.indexOf('verifiedStatus === "expired"');
+    const timeExpiry = src.indexOf("parseKlikQrisTimestamp(transaction.expired_at");
     const activationCall = src.indexOf("activateCompletedPakasirPayment(payment.id, {");
     expect(statusExpiry).toBeGreaterThan(-1);
     expect(timeExpiry).toBeGreaterThan(-1);
@@ -56,7 +56,7 @@ describe("Pakasir payment expiry: stale pending rows close out as expired, never
   it("completed payments short-circuit before any provider fetch, so they are never expired", () => {
     const src = sync();
     const completedShortCircuit = src.indexOf('if (payment.status === "completed")');
-    const providerFetch = src.indexOf("getPakasirTransactionDetail({");
+    const providerFetch = src.indexOf("getKlikQrisTransactionStatus({");
     expect(completedShortCircuit).toBeGreaterThan(-1);
     expect(completedShortCircuit).toBeLessThan(providerFetch);
   });
@@ -69,7 +69,7 @@ describe("Pakasir payment expiry: stale pending rows close out as expired, never
 
   it("provider transaction type exposes optional expired_at", () => {
     const src = provider();
-    expect(src).toMatch(/expired_at\?: string;/);
+    expect(src).toMatch(/expired_at: string \| null;/);
   });
 
   it("stale provider-not-found or HTML detail errors expire old pending rows instead of retrying forever", () => {

@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { pakasirPayments, workspaceMembers } from "@/db/schema";
-import { createPakasirTransaction, isPakasirConfigured, pakasirPaymentUrl } from "@/lib/pakasir";
+import { createKlikQrisTransaction, isKlikQrisConfigured } from "@/lib/klikqris";
 import { assertSameOrigin } from "@/lib/same-origin";
 import { getExtraWorkspaceAmount, type BillingPeriod } from "@/lib/billing-plans";
 import { canPurchaseExtraWorkspace } from "@/lib/extra-workspace";
@@ -17,10 +17,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Browser-only endpoint: reject cross-origin POSTs (CSRF) before any
-  // provider work. Origin is compared against NEXT_PUBLIC_APP_URL (or Host as
-  // fallback), so a drive-by form on an attacker site cannot start a Pakasir
-  // checkout for the victim's account.
   try {
     assertSameOrigin(request, {
       appUrl: process.env.NEXT_PUBLIC_APP_URL,
@@ -30,8 +26,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Extra-workspace checkout is billed to the workspace owner. Reject any
-  // member/viewer before touching the provider or creating a payment row.
   const activeWsId = await getWorkspaceForCurrentUser();
   const [membership] = await db
     .select({ workspaceId: workspaceMembers.workspaceId, role: workspaceMembers.role })
@@ -51,8 +45,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Hanya pemilik workspace yang dapat melakukan pembayaran." }, { status: 403 });
   }
 
-  if (!isPakasirConfigured()) {
-    return NextResponse.json({ error: "Pakasir belum dikonfigurasi" }, { status: 503 });
+  if (!isKlikQrisConfigured()) {
+    return NextResponse.json({ error: "KlikQRIS belum dikonfigurasi" }, { status: 503 });
   }
 
   const body = await request.json().catch(() => ({}));
@@ -61,7 +55,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Periode billing tidak valid." }, { status: 400 });
   }
 
-  // Team-only add-on. Requires an active (or grace-period) Team plan.
   const purchaseCheck = await canPurchaseExtraWorkspace(session.user.id);
   if (!purchaseCheck.allowed) {
     return NextResponse.json({ error: purchaseCheck.reason }, { status: 409 });
@@ -69,15 +62,11 @@ export async function POST(request: Request) {
 
   const amount = getExtraWorkspaceAmount(period);
   const shortWs = membership.workspaceId.replace(/-/g, "").slice(0, 10).toUpperCase();
-  // Random suffix prevents order ID collisions on same-ms double checkout
-  // (order_id is UNIQUE on pakasir_payments).
   const orderId = `CUB-${shortWs}-WSX-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`;
+  const keterangan = `Koobikel Extra Workspace (${period})`;
 
   try {
-    const payment = await createPakasirTransaction({ orderId, amount, method: "qris" });
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "https://koobikel.com").replace(/\/$/, "");
-    const redirectUrl = `${appUrl}/app/billing?checkout=${encodeURIComponent(orderId)}`;
-    const paymentUrl = pakasirPaymentUrl({ txnId: payment.txn_id, redirectUrl });
+    const payment = await createKlikQrisTransaction({ orderId, amount, keterangan });
 
     await db.insert(pakasirPayments).values({
       workspaceId: membership.workspaceId,
@@ -87,12 +76,25 @@ export async function POST(request: Request) {
       paymentType: "extra_workspace",
       amount: String(amount),
       status: "pending",
+      paymentMethod: "KLIKQRIS",
       rawPayload: payment,
     });
 
     return NextResponse.json({
       success: true,
-      data: { orderId, addon: "extra_workspace", quantity: 1, amount, paymentUrl },
+      data: {
+        orderId,
+        addon: "extra_workspace",
+        quantity: 1,
+        amount,
+        amountUniq: payment.amount_uniq,
+        totalAmount: payment.total_amount,
+        qrisImage: payment.qris_image,
+        qrisUrl: payment.qris_url,
+        expiredAt: payment.expired_at_iso ?? payment.expired_at,
+        description: keterangan,
+        paymentUrl: payment.direct_url,
+      },
     });
   } catch (error) {
     return NextResponse.json(

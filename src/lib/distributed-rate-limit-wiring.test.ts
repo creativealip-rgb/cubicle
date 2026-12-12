@@ -27,7 +27,9 @@ describe("distributed rate limiter wiring", () => {
     ["portal request upload", "src/app/api/client-portal/requests/upload/route.ts"],
     ["public invoice PDF", "src/app/api/invoices/share/[token]/pdf/route.ts"],
     ["public file download", "src/app/api/files/[fileId]/download/route.ts"],
-    ["payment webhook", "src/app/api/webhooks/pakasir/route.ts"],
+    ["payment webhook", "src/app/api/webhooks/klikqris/route.ts"],
+    ["legacy payment webhook", "src/app/api/webhooks/pakasir/route.ts"],
+    ["checkout status polling", "src/app/api/billing/checkout-status/route.ts"],
     ["AI chat", "src/app/api/ai/chat/route.ts"],
     ["AI action", "src/app/api/ai/action/route.ts"],
   ])("limits %s", (_name, path) => {

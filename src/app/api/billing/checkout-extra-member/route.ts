@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { pakasirPayments, workspaceMembers } from "@/db/schema";
-import { createPakasirTransaction, isPakasirConfigured, pakasirPaymentUrl } from "@/lib/pakasir";
+import { createKlikQrisTransaction, isKlikQrisConfigured } from "@/lib/klikqris";
 import { assertSameOrigin } from "@/lib/same-origin";
 import {
   getExtraMemberAddonAmount,
@@ -50,8 +50,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Hanya pemilik workspace yang dapat melakukan pembayaran." }, { status: 403 });
   }
 
-  if (!isPakasirConfigured()) {
-    return NextResponse.json({ error: "Pakasir belum dikonfigurasi" }, { status: 503 });
+  if (!isKlikQrisConfigured()) {
+    return NextResponse.json({ error: "KlikQRIS belum dikonfigurasi" }, { status: 503 });
   }
 
   const body = await request.json().catch(() => ({}));
@@ -70,12 +70,10 @@ export async function POST(request: Request) {
   const amount = getExtraMemberAddonAmount(quantity);
   const shortWs = membership.workspaceId.replace(/-/g, "").slice(0, 10).toUpperCase();
   const orderId = `CUB-${shortWs}-MBR${quantity}-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`;
+  const keterangan = `Koobikel Extra +${quantity} Member`;
 
   try {
-    const payment = await createPakasirTransaction({ orderId, amount, method: "qris" });
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "https://koobikel.com").replace(/\/$/, "");
-    const redirectUrl = `${appUrl}/app/billing?checkout=${encodeURIComponent(orderId)}`;
-    const paymentUrl = pakasirPaymentUrl({ txnId: payment.txn_id, redirectUrl });
+    const payment = await createKlikQrisTransaction({ orderId, amount, keterangan });
 
     await db.insert(pakasirPayments).values({
       workspaceId: membership.workspaceId,
@@ -86,17 +84,29 @@ export async function POST(request: Request) {
       entitlementRef: String(quantity),
       amount: String(amount),
       status: "pending",
-      paymentMethod: "PAKASIR_QRIS",
+      paymentMethod: "KLIKQRIS",
       rawPayload: payment as unknown as Record<string, unknown>,
     });
 
     return NextResponse.json({
       success: true,
-      data: { orderId, addon: "extra_member", quantity, amount, paymentUrl },
+      data: {
+        orderId,
+        addon: "extra_member",
+        quantity,
+        amount,
+        amountUniq: payment.amount_uniq,
+        totalAmount: payment.total_amount,
+        qrisImage: payment.qris_image,
+        qrisUrl: payment.qris_url,
+        expiredAt: payment.expired_at_iso ?? payment.expired_at,
+        description: keterangan,
+        paymentUrl: payment.direct_url,
+      },
     });
   } catch (err) {
     console.error("[checkout-extra-member] Error creating transaction:", err);
-    const message = err instanceof Error ? err.message : "Gagal membuat transaksi Pakasir";
+    const message = err instanceof Error ? err.message : "Gagal membuat transaksi KlikQRIS";
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

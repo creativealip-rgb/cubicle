@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { HardDrive, Sparkles, Building2, ShieldCheck, Users } from "lucide-react";
 import { useT } from "@/lib/i18n-client";
+import { QrisPaymentModal, type QrisCheckoutData } from "@/components/billing/qris-payment-modal";
 import {
   getStorageAddonPeriodLabel,
   getExtraWorkspacePeriodLabel,
@@ -33,6 +34,7 @@ export function AddonPurchaseControls({ effectivePlan }: { effectivePlan: string
   const period: BillingPeriod = "yearly";
   const [pending, setPending] = useState<PendingKey>(null);
   const [error, setError] = useState<string | null>(null);
+  const [qrisData, setQrisData] = useState<QrisCheckoutData | null>(null);
   const [selectedStorage, setSelectedStorage] = useState<StorageAddonKey>(5);
   const [selectedAi, setSelectedAi] = useState<AiRequestsAddonKey>(1000);
   const [selectedMember, setSelectedMember] = useState<ExtraMemberAddonKey>(3);
@@ -58,11 +60,14 @@ export function AddonPurchaseControls({ effectivePlan }: { effectivePlan: string
         }
         return;
       }
-      if (!json?.data?.paymentUrl) {
-        setError(t("URL pembayaran tidak ditemukan dari server.", "Payment URL not returned from server."));
+      if (json?.data?.qrisImage || json?.data?.qrisUrl) {
+        setQrisData(json.data as QrisCheckoutData);
+      } else if (json?.data?.paymentUrl) {
+        window.location.assign(json.data.paymentUrl);
+      } else {
+        setError(t("Data QRIS tidak ditemukan dari server.", "QRIS data not returned from server."));
         return;
       }
-      window.location.assign(json.data.paymentUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Gagal membuat checkout", "Could not start checkout"));
     } finally {
@@ -369,6 +374,7 @@ export function AddonPurchaseControls({ effectivePlan }: { effectivePlan: string
           </Button>
         </div>
       </div>
+      <QrisPaymentModal data={qrisData} onClose={() => setQrisData(null)} />
     </div>
   );
 }

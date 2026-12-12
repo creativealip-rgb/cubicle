@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { pakasirPayments, users, workspaceMembers } from "@/db/schema";
-import { createPakasirTransaction, isPakasirConfigured, pakasirPaymentUrl } from "@/lib/pakasir";
+import { createKlikQrisTransaction, isKlikQrisConfigured } from "@/lib/klikqris";
 import { assertSameOrigin } from "@/lib/same-origin";
 import { getEffectivePlan } from "@/lib/plan";
 import { getWorkspaceForCurrentUser } from "@/lib/workspace";
@@ -26,8 +26,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (!isPakasirConfigured()) {
-    return NextResponse.json({ error: "Pakasir belum dikonfigurasi" }, { status: 503 });
+  if (!isKlikQrisConfigured()) {
+    return NextResponse.json({ error: "KlikQRIS belum dikonfigurasi" }, { status: 503 });
   }
 
   const userId = session.user.id;
@@ -74,12 +74,10 @@ export async function POST(request: Request) {
   const amount = selectedAddon.amount;
   const shortWs = workspaceId.replace(/-/g, "").slice(0, 10).toUpperCase();
   const orderId = `CUB-${shortWs}-AI${tier}-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`;
+  const keterangan = `Koobikel AI +${tier} req/bln`;
 
   try {
-    const payment = await createPakasirTransaction({ orderId, amount, method: "qris" });
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "https://koobikel.com").replace(/\/$/, "");
-    const redirectUrl = `${appUrl}/app/billing?checkout=${encodeURIComponent(orderId)}`;
-    const paymentUrl = pakasirPaymentUrl({ txnId: payment.txn_id, redirectUrl });
+    const payment = await createKlikQrisTransaction({ orderId, amount, keterangan });
 
     await db.insert(pakasirPayments).values({
       workspaceId,
@@ -90,12 +88,25 @@ export async function POST(request: Request) {
       entitlementRef: `ai_${tier}`,
       amount: String(amount),
       status: "pending",
+      paymentMethod: "KLIKQRIS",
       rawPayload: payment,
     });
 
     return NextResponse.json({
       success: true,
-      data: { orderId, addon: `ai_${tier}`, amount, requestsQuota: selectedAddon.requestsQuota, paymentUrl },
+      data: {
+        orderId,
+        addon: `ai_${tier}`,
+        amount,
+        requestsQuota: selectedAddon.requestsQuota,
+        amountUniq: payment.amount_uniq,
+        totalAmount: payment.total_amount,
+        qrisImage: payment.qris_image,
+        qrisUrl: payment.qris_url,
+        expiredAt: payment.expired_at_iso ?? payment.expired_at,
+        description: keterangan,
+        paymentUrl: payment.direct_url,
+      },
     });
   } catch (error) {
     return NextResponse.json(

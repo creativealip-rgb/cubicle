@@ -2,7 +2,12 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { pakasirPayments, users, workspaces, subscriptionEvents } from "@/db/schema";
-import { getPakasirTransactionDetail, pakasirTxnId, type PakasirWebhook } from "@/lib/pakasir";
+import {
+  extractKlikQrisSignature,
+  getKlikQrisTransactionStatus,
+  parseKlikQrisTimestamp,
+  verifyKlikQrisSignature,
+} from "@/lib/klikqris";
 import { getPeriodExpiry } from "@/lib/billing-plans";
 import { getEffectivePlan } from "@/lib/plan";
 import { activateExtraWorkspaceEntitlementTx } from "@/lib/extra-workspace";
@@ -16,9 +21,18 @@ const STALE_PENDING_MS = 24 * 60 * 60 * 1000;
 
 function isProviderMissingOrHtmlError(err: unknown) {
   const message = err instanceof Error ? err.message : String(err);
-  return message.includes("Pakasir detail HTTP 404")
+  return message.includes("KlikQRIS status HTTP 404")
+    || message.includes("Transaction not found")
+    || message.includes("Pakasir detail HTTP 404")
     || message.includes("Transaksi tidak ditemukan")
     || message.includes("Unexpected token '<'");
+}
+
+function mergeRawPayload(existing: unknown, update: Record<string, unknown>): Record<string, unknown> {
+  if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+    return { ...(existing as Record<string, unknown>), ...update };
+  }
+  return update;
 }
 
 async function expireStalePendingPakasirPayment(paymentId: string) {
@@ -44,29 +58,27 @@ export type PakasirActivationResult =
   | { kind: "owner_not_found" };
 
 /**
- * Shared, single source of truth for completing a Pakasir payment.
+ * Shared, single source of truth for completing a payment.
  *
- * Used by BOTH the live webhook (`src/app/api/webhooks/pakasir/route.ts`) and the
- * missed-webhook recovery cron (`src/app/api/cron/pakasir-sync/route.ts`) so the
- * two paths can never diverge:
+ * Used by BOTH the live webhook (`src/app/api/webhooks/klikqris/route.ts`),
+ * status polling (`src/app/api/billing/checkout-status/route.ts`), and the
+ * missed-webhook recovery cron (`src/app/api/cron/pakasir-sync/route.ts`) so
+ * all paths share one atomic transaction:
  *
  * - Row-locks the payment row (`SELECT ... FOR UPDATE`) before re-reading status,
  *   so concurrent webhook replay and cron recovery serialize instead of racing.
  * - Idempotent: a payment already `completed` returns `{ kind: "idempotent" }`
  *   without touching users/entitlements; the pending→completed UPDATE is
  *   conditional on `status = 'pending'` so two completions cannot double-activate.
- * - Activates plan (workspace owner), storage add-on, or extra-workspace
- *   entitlement using the SAME tx helpers and idempotency keys
- *   (`providerOrderId` = payment order id, `providerEventId` = webhook event
- *   order id) as the original webhook path. Payment type / entitlement key /
- *   billing period are read from the locked DB row, never from the payload.
+ * - Activates plan (workspace owner), storage add-on, extra-workspace,
+ *   extra-member, or AI add-on entitlement using the SAME tx helpers and
+ *   idempotency keys (`providerOrderId` = payment order id, `providerEventId` =
+ *   order id). Payment type / entitlement key / billing period are read from
+ *   the locked DB row, never from the payload.
  *
  * Callers must verify the provider transaction first (fail-closed
- * `getPakasirTransactionDetail` + `status === "completed"` + amount match) — this
- * helper trusts only the DB row and the caller-supplied verified payload.
- *
- * Throws on DB errors so the caller can decide isolation policy (webhook → 4xx;
- * cron → skip this payment, continue).
+ * `getKlikQrisTransactionStatus` + `status === "completed"` + amount match) —
+ * this helper trusts only the DB row and the caller-supplied verified payload.
  */
 export async function activateCompletedPakasirPayment(
   paymentId: string,
@@ -74,7 +86,7 @@ export async function activateCompletedPakasirPayment(
     orderId: string;
     amount: number;
     paidAt: Date;
-    rawPayload: PakasirWebhook;
+    rawPayload: Record<string, unknown>;
   },
 ): Promise<PakasirActivationResult> {
   const { orderId, amount, paidAt, rawPayload } = input;
@@ -307,9 +319,10 @@ export async function activateCompletedPakasirPayment(
 }
 
 /**
- * Missed-webhook recovery: re-fetch the provider detail for a pending payment
- * (fail-closed) and, when the provider says it is completed, activate it via the
- * shared `activateCompletedPakasirPayment` helper.
+ * Missed-webhook recovery & on-demand status sync: re-fetch the provider detail
+ * for a pending payment (fail-closed) and, when KlikQRIS says it is completed
+ * (SUCCESS / PAID), activate it via the shared `activateCompletedPakasirPayment`
+ * helper.
  *
  * Returns a summary of what happened so the cron can report per-payment outcomes.
  * Throws if the provider is unreachable or the DB write fails — the caller
@@ -329,19 +342,14 @@ export async function processPakasirPayment(paymentId: string) {
   if (payment.status === "completed") {
     return { orderId: payment.orderId, outcome: "idempotent" as const };
   }
+  if (payment.status !== "pending") {
+    return { orderId: payment.orderId, outcome: "ignored" as const, status: payment.status };
+  }
 
   const amount = Math.round(Number(payment.amount));
-  let detail: Awaited<ReturnType<typeof getPakasirTransactionDetail>>;
+  let detail: Awaited<ReturnType<typeof getKlikQrisTransactionStatus>>;
   try {
-    const txnId = pakasirTxnId(payment.rawPayload);
-    if (!txnId) {
-      if (payment.createdAt.getTime() < Date.now() - STALE_PENDING_MS
-        && await expireStalePendingPakasirPayment(payment.id)) {
-        return { orderId: payment.orderId, outcome: "expired" as const, status: "missing_txn_id" };
-      }
-      return { orderId: payment.orderId, outcome: "ignored" as const, status: "missing_txn_id" };
-    }
-    detail = await getPakasirTransactionDetail({ txnId });
+    detail = await getKlikQrisTransactionStatus({ orderId: payment.orderId });
   } catch (err) {
     if (
       payment.createdAt.getTime() < Date.now() - STALE_PENDING_MS
@@ -352,19 +360,34 @@ export async function processPakasirPayment(paymentId: string) {
     }
     throw err;
   }
+
   const transaction = detail.transaction;
+  if (transaction.order_id !== payment.orderId || Math.round(transaction.amount) !== amount) {
+    return { orderId: payment.orderId, outcome: "ignored" as const, status: "mismatch" };
+  }
+
+  const storedSig = extractKlikQrisSignature(payment.rawPayload);
+  if (storedSig && transaction.signature && !verifyKlikQrisSignature(storedSig, transaction.signature)) {
+    return { orderId: payment.orderId, outcome: "ignored" as const, status: "signature_mismatch" };
+  }
+
   const verifiedStatus = transaction?.status;
 
   // Fail-closed: only a provider-confirmed "completed" status may activate.
   // An explicitly expired provider status, or a provider-supplied expiry time
-  // that has already passed, closes the pending row out as `expired` — the
-  // row is never activated, and the terminal transition is conditional on the
-  // row still being pending so a concurrent completion cannot be overwritten.
+  // that indicates late/unpaid expiration, closes the pending row out as
+  // `expired` — the row is never activated, and the terminal transition is
+  // conditional on the row still being pending so a concurrent completion
+  // cannot be overwritten.
   if (!verifiedStatus || verifiedStatus !== "completed") {
-    if (transaction && verifiedStatus === "canceled") {
+    if (transaction && verifiedStatus === "expired") {
       const updated = await db
         .update(pakasirPayments)
-        .set({ status: "expired", updatedAt: new Date() })
+        .set({
+          status: "expired",
+          rawPayload: mergeRawPayload(payment.rawPayload, { statusCheck: transaction.raw }),
+          updatedAt: new Date(),
+        })
         .where(and(
           eq(pakasirPayments.id, payment.id),
           eq(pakasirPayments.status, "pending"),
@@ -383,32 +406,32 @@ export async function processPakasirPayment(paymentId: string) {
     };
   }
 
-  // Provider reports completed — but a transaction that carries BOTH a
-  // completed status and a past expiry is contradictory and unsafe; the
-  // expired_at check runs before any activation work, so a late-firing
-  // completion can never resurrect an already-expired payment.
-  if (transaction?.expired_at) {
-    const expiredAt = new Date(transaction.expired_at);
-    if (!Number.isNaN(expiredAt.getTime()) && expiredAt.getTime() <= Date.now()) {
-      const updated = await db
-        .update(pakasirPayments)
-        .set({ status: "expired", updatedAt: new Date() })
-        .where(and(
-          eq(pakasirPayments.id, payment.id),
-          eq(pakasirPayments.status, "pending"),
-        ))
-        .returning({ id: pakasirPayments.id });
-      if (updated.length === 1) {
-        return { orderId: payment.orderId, outcome: "expired" as const, status: verifiedStatus };
-      }
+  const parsedPaidAt = parseKlikQrisTimestamp(transaction.paid_at, transaction.created_at);
+  const parsedExpiredAt = parseKlikQrisTimestamp(transaction.expired_at, transaction.created_at);
+
+  if (
+    parsedExpiredAt
+    && ((parsedPaidAt && parsedPaidAt.getTime() > parsedExpiredAt.getTime())
+      || (!parsedPaidAt && parsedExpiredAt.getTime() <= Date.now()))
+  ) {
+    const updated = await db
+      .update(pakasirPayments)
+      .set({
+        status: "expired",
+        rawPayload: mergeRawPayload(payment.rawPayload, { statusCheck: transaction.raw }),
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(pakasirPayments.id, payment.id),
+        eq(pakasirPayments.status, "pending"),
+      ))
+      .returning({ id: pakasirPayments.id });
+    if (updated.length === 1) {
+      return { orderId: payment.orderId, outcome: "expired" as const, status: verifiedStatus };
     }
   }
 
-  // Verified completed — the transaction reference is guaranteed non-null
-  // here (the fail-closed guard above already returned for missing status).
-  const paidAt = transaction.completed_at
-    ? new Date(transaction.completed_at)
-    : new Date();
+  const paidAt = parsedPaidAt ?? new Date();
   if (Number.isNaN(paidAt.getTime())) {
     return { orderId: payment.orderId, outcome: "ignored" as const, status: verifiedStatus };
   }
@@ -417,7 +440,7 @@ export async function processPakasirPayment(paymentId: string) {
     orderId: payment.orderId,
     amount,
     paidAt,
-    rawPayload: transaction,
+    rawPayload: mergeRawPayload(payment.rawPayload, { statusCheck: transaction.raw }),
   });
 
   return {
@@ -426,6 +449,8 @@ export async function processPakasirPayment(paymentId: string) {
     plan: result.kind === "activated" || result.kind === "addon_activated" ? result.plan : undefined,
   };
 }
+
+export const syncSinglePaymentStatus = processPakasirPayment;
 
 export type PakasirSyncReport = {
   scanned: number;

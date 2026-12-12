@@ -65,16 +65,24 @@ vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({ get: vi.fn(() => undefined) })),
 }));
 
-vi.mock("@/lib/pakasir", () => ({
-  createPakasirTransaction: vi.fn(async () => ({
-    project: "cubiqlo",
-    order_id: "CUB-ORDER",
-    amount: 1000,
-    payment_method: "qris",
-    payment_number: "1234",
+vi.mock("@/lib/klikqris", () => ({
+  createKlikQrisTransaction: vi.fn(async ({ orderId, amount }: { orderId: string; amount: number }) => ({
+    order_id: orderId,
+    merchant_id: "178031478840",
+    amount,
+    amount_uniq: 16,
+    total_amount: amount + 16,
+    status: "PENDING",
+    qris_url: "https://klikqris.com/storage/qris_api/qris_test.png",
+    qris_image: "data:image/png;base64,iVBORw0KGgo=",
+    direct_url: `https://klikqris.com/payqris/178031478840/${orderId}`,
+    expired_at: "2026-12-12 12:30:00",
+    expired_at_iso: "2026-12-12T05:30:00.000Z",
+    signature: "sig-test-123",
+    keterangan: "Test checkout",
+    raw: { signature: "sig-test-123" },
   })),
-  isPakasirConfigured: vi.fn(() => true),
-  pakasirPaymentUrl: vi.fn(() => "https://app.pakasir.com/pay/cubiqlo/1000?order_id=CUB-ORDER&qris_only=1"),
+  isKlikQrisConfigured: vi.fn(() => true),
 }));
 
 vi.mock("@/lib/storage-addons", () => ({
@@ -83,12 +91,12 @@ vi.mock("@/lib/storage-addons", () => ({
 
 import { POST } from "@/app/api/billing/checkout/route";
 import { auth } from "@/lib/auth";
-import { createPakasirTransaction } from "@/lib/pakasir";
+import { createKlikQrisTransaction } from "@/lib/klikqris";
 import { canPurchaseStorageAddon } from "@/lib/storage-addons";
 import { __resetTables } from "@/db";
 
 const mockGetSession = vi.mocked(auth.api.getSession);
-const mockCreateTransaction = vi.mocked(createPakasirTransaction);
+const mockCreateTransaction = vi.mocked(createKlikQrisTransaction);
 const mockCanPurchaseStorageAddon = vi.mocked(canPurchaseStorageAddon);
 
 function makeRequest(body: unknown): Request {
@@ -125,12 +133,17 @@ describe("POST /api/billing/checkout — request shape and branch ordering", () 
     expect(data.success).toBe(true);
     expect(data.data.addon).toBe(5);
     expect(data.data.amount).toBe(10_000);
+    expect(data.data.totalAmount).toBe(10_016);
+    expect(data.data.amountUniq).toBe(16);
+    expect(data.data.qrisImage).toContain("data:image/png;base64");
+    expect(data.data.expiredAt).toBe("2026-12-12T05:30:00.000Z");
     expect(mockCreateTransaction).toHaveBeenCalledTimes(1);
     const inserted = dbRows.pakasir_payments[0] as any;
     expect(inserted.paymentType).toBe("storage_addon");
     expect(inserted.entitlementRef).toBe("5");
     expect(inserted.workspaceId).toBe(WS_A);
     expect(inserted.plan).toBe("solo"); // persisted plan label on add-on rows
+    expect(inserted.paymentMethod).toBe("KLIKQRIS");
   });
 
   it("reaches the plan branch with { plan, period } and no addon", async () => {
@@ -144,6 +157,8 @@ describe("POST /api/billing/checkout — request shape and branch ordering", () 
     expect(data.success).toBe(true);
     expect(data.data.plan).toBe("solo");
     expect(data.data.amount).toBe(99_000);
+    expect(data.data.totalAmount).toBe(99_016);
+    expect(data.data.qrisUrl).toContain("klikqris.com");
     expect(mockCreateTransaction).toHaveBeenCalledTimes(1);
     const inserted = dbRows.pakasir_payments[0] as any;
     expect(inserted.paymentType).toBe("plan");

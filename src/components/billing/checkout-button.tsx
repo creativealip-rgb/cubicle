@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n-client";
+import { QrisPaymentModal, type QrisCheckoutData } from "@/components/billing/qris-payment-modal";
 import {
   getPlanPeriodLabel,
   loadStoredPeriod,
@@ -28,6 +29,7 @@ export function CheckoutButton({
   const [period, setPeriod] = useState<BillingPeriod>("yearly");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [qrisData, setQrisData] = useState<QrisCheckoutData | null>(null);
 
   // Restore persisted period after hydration (defaults to yearly).
   useEffect(() => {
@@ -50,7 +52,13 @@ export function CheckoutButton({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || t("Gagal membuat checkout", "Failed to create checkout"));
-      window.location.href = json.data.paymentUrl;
+      if (json.data?.qrisImage || json.data?.qrisUrl) {
+        setQrisData(json.data as QrisCheckoutData);
+      } else if (json.data?.paymentUrl) {
+        window.location.href = json.data.paymentUrl;
+      } else {
+        throw new Error(t("Data QRIS tidak ditemukan dari server.", "QRIS data not returned from server."));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Gagal membuat checkout", "Failed to create checkout"));
     } finally {
@@ -104,6 +112,7 @@ export function CheckoutButton({
         {disabled ? t("Plan aktif", "Current plan") : loading ? t("Membuat QRIS...", "Creating QRIS...") : children}
       </Button>
       {error && <p className="text-xs text-red-600">{error}</p>}
+      <QrisPaymentModal data={qrisData} onClose={() => setQrisData(null)} />
     </div>
   );
 }

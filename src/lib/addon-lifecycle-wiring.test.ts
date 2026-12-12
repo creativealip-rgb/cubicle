@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 const actions = () => read("src/lib/actions/billing-addons.ts");
 const storage = () => read("src/lib/storage-addons.ts");
 const extraWs = () => read("src/lib/extra-workspace.ts");
-const webhook = () => read("src/app/api/webhooks/pakasir/route.ts");
+const webhook = () => read("src/app/api/webhooks/klikqris/route.ts");
 const pakasirSync = () => read("src/lib/pakasir-sync.ts");
 const checkout = () => read("src/app/api/billing/checkout/route.ts");
 const checkoutExtra = () => read("src/app/api/billing/checkout-extra-workspace/route.ts");

@@ -11,7 +11,7 @@ const checkoutExtra = readFileSync(
   "utf8",
 );
 const webhook = readFileSync(
-  join(process.cwd(), "src/app/api/webhooks/pakasir/route.ts"),
+  join(process.cwd(), "src/app/api/webhooks/klikqris/route.ts"),
   "utf8",
 );
 const pakasirSync = readFileSync(
@@ -66,7 +66,7 @@ describe("checkout routes: same-origin guard wiring", () => {
       expect(source).toContain("appUrl: process.env.NEXT_PUBLIC_APP_URL");
       expect(source).toContain('devOrigin: "https://dev.cubiqlo.com"');
       expect(source).toMatch(/} catch \{[\s\S]*status: 403/);
-      expect(source).toMatch(/isPakasirConfigured[\s\S]*assertSameOrigin|assertSameOrigin[\s\S]*isPakasirConfigured/);
+      expect(source).toMatch(/isKlikQrisConfigured[\s\S]*assertSameOrigin|assertSameOrigin[\s\S]*isKlikQrisConfigured/);
     });
   }
 });
@@ -78,7 +78,7 @@ describe("checkout-extra-workspace owner-role guard", () => {
     expect(checkoutExtra).toContain('membership.role !== "owner"');
     expect(checkoutExtra).toMatch(/Hanya pemilik workspace yang dapat melakukan pembayaran\./);
     const ownerCheckIdx = checkoutExtra.indexOf('membership.role !== "owner"');
-    const providerCallIdx = checkoutExtra.indexOf("createPakasirTransaction(");
+    const providerCallIdx = checkoutExtra.indexOf("createKlikQrisTransaction(");
     const insertIdx = checkoutExtra.indexOf("db.insert(pakasirPayments)");
     expect(ownerCheckIdx).toBeGreaterThan(-1);
     expect(providerCallIdx).toBeGreaterThan(ownerCheckIdx);
