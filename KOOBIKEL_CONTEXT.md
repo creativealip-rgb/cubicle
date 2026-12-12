@@ -1,0 +1,1 @@
+/root/.hermes/shared-workspace/SHARED_CONTEXT.md

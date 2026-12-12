@@ -1,48 +1,131 @@
-# Cubiqlo Agent Instructions
+# Koobikel Agent Context
 
-These instructions apply to every agent working anywhere inside `/root/projects/cubicle`.
+Baca file ini sebelum mengubah repo.
 
-## Mandatory context before work
+## Project
 
-Before planning, editing, testing, deploying, or reviewing Cubiqlo:
+Koobikel = client operations hub.
 
-1. Read `docs/dev-production-workflow-plan.md`.
-2. Read `docs/architecture-security-hardening-plan.md` for architecture, security, database, migration, backup, transaction, and production-hardening work.
-3. Treat both documents as canonical: environment/release decisions come from the workflow plan; hardening priorities and phase gates come from the hardening plan.
-4. Check `git status --short --branch` before editing. Preserve unrelated changes.
-5. Do not use production as a preview environment.
-6. UI polish belongs on `dev.cubiqlo.com` and ships to production in batches.
-7. Production remains `cubiqlo.com` for landing and `app.cubiqlo.com` for dashboard.
-8. Development must use isolated DB, auth/cookies, email, payment, and storage.
-9. Do not create or activate staging unless Alip approves it. Staging design remains documented for future use.
-10. Never use `docker cp` to deploy Next.js code and never use `docker restart` to load a newly built image.
-11. Before any production deployment, follow release gates, backup rules, deployment commands, health checks, smoke tests, and rollback notes in the canonical workflow document.
+- App repo: `/root/projects/cubicle`
+- Blog repo: `/root/projects/cubiqlo-blog-wordpress`
 
-## Shared development integration rules
+## Production URLs
 
-1. Feature agents own implementation branches only. They may edit, test, commit, and push, but must not migrate `cubicle_dev`, build/recreate `cubicle-dev`, or deploy `dev.cubiqlo.com` directly.
-2. `dev/integration` is the only branch allowed to deploy shared `dev.cubiqlo.com`.
-3. Wowo/main Hermes is default integration owner. Another agent may deploy shared dev only when Alip explicitly delegates ownership for that deployment.
-4. Before integration: fetch remote refs, inspect all worktrees including untracked migrations, merge completed feature commits, then run combined lint, typecheck, tests, and build.
-5. Shared-dev deployment must use `scripts/operations/deploy-dev-integration.sh`. Direct Docker mutation of `cubicle-dev` is forbidden for feature agents.
-6. Never bypass the host `flock` when another dev deployment is active.
-7. Reserve migration numbers in `docs/migration-registry.md` before creating SQL.
-8. Every handoff must report separately: implemented, tested, committed, pushed, integrated, migrated-dev, deployed-dev, deployed-production.
-9. Production remains approval-gated. `dev/integration` must not be merged/deployed to production without Alip's explicit approval and production release gates.
+- Landing: https://koobikel.com
+- App: https://app.koobikel.com
+- Admin: https://admin.koobikel.com
+- Blog: https://blog.koobikel.com
 
-If task instructions conflict with the canonical workflow, stop and report conflict before changing runtime or deployment infrastructure.
+Legacy domains masih aktif selama migrasi:
 
-## Shared project context
+- `cubiqlo.com`
+- `app.cubiqlo.com`
+- `admin.cubiqlo.com`
 
-For cross-agent status or handoffs, also read:
+Jangan hapus compatibility auth/passkey tanpa rencana migrasi.
 
-- `/root/.hermes/shared-workspace/SHARED_CONTEXT.md`
-- `/root/.hermes/shared-workspace/ACTIVE_BOARD.md`
+## Production topology
 
-Keep durable Cubiqlo workflow decisions in repo documentation. Do not rely only on chat memory.
+- Proxy publik satu-satunya: `dokploy-traefik`
+- Ports 80/443 hanya milik `dokploy-traefik`
+- App hanya expose port 3000 di Docker network
+- Active backend: `/etc/dokploy/traefik/dynamic/cubiqlo-new.yml`
+- Active slot wajib dicek, jangan diasumsikan: `docker ps -a`
 
-<!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
+## Deploy guardrails
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
-<!-- END:nextjs-agent-rules -->
+Sebelum deploy, restart, expose, atau routing:
+
+```bash
+cat /root/.hermes/shared-workspace/DEPLOYMENT_GUARDRAILS.md
+cat /root/.hermes/shared-workspace/DEPLOY_RULES.md
+/root/.hermes/shared-workspace/PRE_DEPLOY_CHECK.sh
+```
+
+Jangan:
+
+- bind project Traefik/nginx/Caddy ke port 80/443;
+- hapus container, volume, database, upload, atau backup tanpa konfirmasi;
+- jalankan `docker system prune --volumes`;
+- ganti passkey RP ID langsung;
+- deploy tanpa health check dan rollback slot.
+
+## Verification
+
+```bash
+curl -fsS https://app.koobikel.com/api/health
+curl -LsS -o /dev/null -w '%{http_code} %{url_effective}\n' https://koobikel.com/
+curl -LsS -o /dev/null -w '%{http_code} %{url_effective}\n' https://admin.koobikel.com/login
+curl -LsS -o /dev/null -w '%{http_code} %{url_effective}\n' https://blog.koobikel.com/
+```
+
+Expected health contains:
+
+```json
+{"status":"ok","db":"ok"}
+```
+
+## Disk warning
+
+Cek sebelum build/deploy berat:
+
+```bash
+df -h /
+docker system df -v
+```
+
+`contenly-backend` pernah memiliki writable layer 272GB. Investigasi dulu. Jangan hapus container/data langsung.
+
+## Documentation source of truth
+
+- App runbook: `/root/projects/cubicle/DEPLOY.md`
+- App README: `/root/projects/cubicle/README.md`
+- Blog source: `/root/projects/cubiqlo-blog-wordpress`
+- Shared context: `/root/.hermes/shared-workspace/SHARED_CONTEXT.md`
+
+## Work discipline
+
+1. Baca context dan runbook.
+2. Cek `git status` sebelum edit.
+3. Buat perubahan minimal.
+4. Jalankan test/build yang relevan.
+5. Verifikasi live bila ada deploy.
+6. Laporkan file, command, hasil nyata, rollback state, dan pekerjaan yang belum selesai.
+7. Jangan klaim selesai tanpa bukti.
+
+## Secrets
+
+Jangan masukkan `.env`, API key, auth token, password, `auth.json`, atau database dump ke file context, commit, atau chat.
+
+## Current runtime
+
+- Active app slot: cek Traefik dan `docker ps -a`; jangan hardcode slot lama.
+- Active proxy: `dokploy-traefik`.
+- Legacy admin dan passkey compatibility masih dipertahankan.
+
+## Shared context
+
+Baca `/root/.hermes/shared-workspace/SHARED_CONTEXT.md` untuk keputusan lintas-agent terbaru.
+## Shared context symlink
+
+Repo ini menyediakan `KOOBIKEL_CONTEXT.md` yang menunjuk ke shared context.
+
+## SSH note
+
+Antigravity harus masuk dengan SSH key user terbatas, bukan root. SSH key dan `~/.ssh/config` dibuat dari mesin Antigravity; jangan simpan private key di repo.
+
+## Standard first command
+
+```bash
+git status --short
+git branch --show-current
+```
+
+## Standard post-change checks
+
+```bash
+git diff --check
+npx tsc --noEmit
+```
+
+Pilih test/build sesuai scope. Untuk deploy, ikuti `DEPLOY.md`.
