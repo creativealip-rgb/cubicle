@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useAppTransition } from "@/lib/transition-provider";
 import { toast } from "sonner";
@@ -53,6 +53,7 @@ export function WorkspaceBrandingForm({
   const [showUrl, setShowUrl] = useState(false);
   const [saved, setSaved] = useState(false);
   const [wsName, setWsName] = useState(workspaceName);
+  const [logoBroken, setLogoBroken] = useState(false);
   const [form, setForm] = useState({
     billingName: defaults.billingName ?? "",
     billingEmail: defaults.billingEmail ?? "",
@@ -68,6 +69,10 @@ export function WorkspaceBrandingForm({
     workingHours: defaults.workingHours ?? "",
     supportNote: defaults.supportNote ?? "",
   });
+
+  useEffect(() => {
+    setLogoBroken(false);
+  }, [form.logoUrl]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -218,9 +223,16 @@ export function WorkspaceBrandingForm({
                     </div>
                   ) : (
                     <div className="flex items-center gap-3">
-                      {form.logoUrl ? (
+                      {form.logoUrl && !logoBroken ? (
                         <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border bg-white shadow-sm">
-                          <Image src={form.logoUrl} alt="Logo" fill sizes="48px" className="object-contain p-1" />
+                          <Image
+                            src={form.logoUrl}
+                            alt="Logo"
+                            fill
+                            sizes="48px"
+                            className="object-contain p-1"
+                            onError={() => setLogoBroken(true)}
+                          />
                         </div>
                       ) : (
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-slate-400">

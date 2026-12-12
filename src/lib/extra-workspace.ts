@@ -222,7 +222,7 @@ export async function sweepExtraWorkspaceEntitlementsTx(
 export async function canCreateWorkspaceWithAddons(
   userId: string,
   now: Date = new Date(),
-): Promise<{ allowed: boolean; reason?: string; baseLimit: number; extraSlots: number }> {
+): Promise<{ allowed: boolean; reason?: string; reasonEn?: string; baseLimit: number; extraSlots: number }> {
   const [user] = await db
     .select({ plan: users.plan, planExpiresAt: users.planExpiresAt })
     .from(users)
@@ -246,6 +246,9 @@ export async function canCreateWorkspaceWithAddons(
       reason: plan === "free"
         ? "Free plan cuma bisa 1 workspace. Upgrade ke Solo untuk buat workspace tambahan."
         : `Batas workspace tercapai (${baseLimit}${extraSlots > 0 ? ` + ${extraSlots} tambahan` : ""}). Tambah extra workspace atau upgrade plan untuk membuat workspace baru.`,
+      reasonEn: plan === "free"
+        ? "Free plan includes 1 workspace. Upgrade to Solo to create additional workspaces."
+        : `Workspace limit reached (${baseLimit}${extraSlots > 0 ? ` + ${extraSlots} extra` : ""}). Add an extra workspace or upgrade your plan to create a new workspace.`,
     };
   }
   return { allowed: true, baseLimit, extraSlots };

@@ -271,7 +271,7 @@ export function TasksListTable({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 p-2.5 px-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-primary">
             <CheckSquare2 className="h-4 w-4" />
-            <span>{selectedIds.size} {t("tugas terpilih", "tasks selected")}</span>
+            <span>{selectedIds.size} {selectedIds.size === 1 ? t("tugas terpilih", "task selected") : t("tugas terpilih", "tasks selected")}</span>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             <Button

@@ -92,7 +92,8 @@ describe("Phase 2 Activity catalog wiring", () => {
 
     expect(page).toContain('router.replace("/app/time")');
     expect(page).not.toContain("ActivityCatalog");
-    expect(compatibilityPage).toContain('router.replace("/app/time/activities")');
+    expect(compatibilityPage).toContain("FROM activity_logs");
+    expect(compatibilityPage).not.toContain('router.replace("/app/time/activities")');
     expect(navigation).toContain('direct("time", "/app/time"');
     expect(navigation).toContain('["/app/activities"]');
     expect(read("src/lib/actions/activities.ts")).toContain("getWorkspaceActivities");

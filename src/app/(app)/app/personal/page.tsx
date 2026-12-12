@@ -33,10 +33,14 @@ import { PageHeader } from "@/components/ui/page-header";
 import { NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Catatan",
-  description: "Catatan pribadi workspace Koobikel.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getCurrentLang();
+  const t = createT(lang);
+  return {
+    title: t("Catatan", "Notes"),
+    description: t("Catatan pribadi workspace Koobikel.", "Koobikel workspace personal notes."),
+  };
+}
 
 type Tab = "open" | "done" | "archived" | "all";
 

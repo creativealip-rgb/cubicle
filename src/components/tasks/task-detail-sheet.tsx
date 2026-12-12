@@ -170,6 +170,9 @@ export function TaskDetailSheet({
   const router = useRouter();
   const [open, setOpen] = useState(defaultOpen);
   const [task, setTask] = useState(initialTask);
+  useEffect(() => {
+    setTask(initialTask);
+  }, [initialTask]);
   const [, startTransition] = useTransition();
 
   // Asana Drill-Down Navigation State: 'parent' or active SubtaskItem

@@ -30,10 +30,17 @@ import {
 } from "@/lib/journal-format";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Jurnal",
-  description: "Catatan harian, refleksi, dan insight workspace Koobikel.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getCurrentLang();
+  const t = createT(lang);
+  return {
+    title: t("Jurnal", "Journal"),
+    description: t(
+      "Catatan harian, refleksi, dan insight workspace Koobikel.",
+      "Daily journal, reflections, and insights for your Koobikel workspace.",
+    ),
+  };
+}
 
 export default async function JournalPage({
   searchParams,

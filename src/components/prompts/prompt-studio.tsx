@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Braces, Info, Loader2, Sparkles, TriangleAlert, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,6 +76,15 @@ function FieldError({ message }: { message: string }) {
 
 export function PromptStudio({ generations, usage }: { generations: PromptHistoryItem[]; usage: { totalInputTokens: number; totalOutputTokens: number; totalCost: number; monthlyCap: number; totalGenerations: number; generationLimit: number } }) {
   const { t, lang } = useT();
+  const router = useRouter();
+  const [historyItems, setHistoryItems] = useState<PromptHistoryItem[]>(generations);
+  const [generationCount, setGenerationCount] = useState(usage.totalGenerations);
+  useEffect(() => {
+    setHistoryItems(generations);
+  }, [generations]);
+  useEffect(() => {
+    setGenerationCount(usage.totalGenerations);
+  }, [usage.totalGenerations]);
   const [category, setCategory] = useState<PromptCategory>("social-media");
   const [typeId, setTypeId] = useState<PromptTypeId>("instagram-feed");
   const [form, setForm] = useState(empty);
@@ -182,6 +192,18 @@ export function PromptStudio({ generations, usage }: { generations: PromptHistor
       if (!response.ok) throw new Error(response.error);
       const next = parsePromptResult(response.generation.generatedOutput || "", typeId).result;
       setResult(next);
+      setHistoryItems((prev) => [
+        {
+          id: response.generation.id,
+          input: response.generation.input,
+          generatedOutput: response.generation.generatedOutput,
+          costUsd: response.generation.costUsd,
+          createdAt: response.generation.createdAt,
+        },
+        ...prev.filter((item) => item.id !== response.generation.id),
+      ]);
+      setGenerationCount((count) => count + 1);
+      router.refresh();
       toast.success(t("Materi selesai dibuat", "Material generated"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("Materi gagal dibuat", "Generation failed"));
@@ -213,10 +235,14 @@ export function PromptStudio({ generations, usage }: { generations: PromptHistor
             <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-lg border bg-card text-xs text-muted-foreground shadow-xs">
               <Zap className="h-3.5 w-3.5 text-amber-500" />
               <span>
-                {t("Kredit AI:", "AI Quota:")} <strong className="text-foreground font-semibold">{usage.totalGenerations}/{usage.generationLimit}</strong>
+                {t("Kredit AI:", "AI Quota:")} <strong className="text-foreground font-semibold">{generationCount}/{usage.generationLimit}</strong>
               </span>
             </div>
-            <PromptHistoryDrawer items={generations} onSelect={setResult} />
+            <PromptHistoryDrawer
+              items={historyItems}
+              onSelect={setResult}
+              onDeleted={(id) => setHistoryItems((prev) => prev.filter((item) => item.id !== id))}
+            />
           </div>
         }
       />

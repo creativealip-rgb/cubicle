@@ -8,6 +8,7 @@ import { workspaceMembers, workspaces } from "@/db/schema";
 import { canCreateWorkspaceWithAddons } from "@/lib/extra-workspace";
 import { getPlanLimits, getUserPlan } from "@/lib/plan";
 import { seedDefaultTemplates } from "@/lib/default-templates";
+import { getCurrentLang } from "@/lib/i18n";
 
 const COOKIE_NAME = "active_workspace_id";
 
@@ -84,6 +85,7 @@ export async function getUserWorkspaces(): Promise<{
 
   // Same add-on-aware ownership check as createWorkspace: extra workspace
   // slots purchased via billing must unlock the "Buat workspace" UI button.
+  const lang = await getCurrentLang();
   const createCheck = await canCreateWorkspaceWithAddons(userId);
   const limits = getPlanLimits(currentPlan);
 
@@ -95,7 +97,7 @@ export async function getUserWorkspaces(): Promise<{
     })),
     plan: currentPlan,
     canCreate: createCheck.allowed,
-    canCreateReason: createCheck.reason,
+    canCreateReason: lang === "en" ? (createCheck.reasonEn ?? createCheck.reason) : createCheck.reason,
     canInvite: limits.canInviteMembers,
   };
 }
@@ -108,8 +110,9 @@ export async function createWorkspace(name: string): Promise<{ ok: boolean; erro
   const userId = session?.user?.id;
   if (!userId) return { ok: false, error: "Tidak terautentikasi" };
 
+  const lang = await getCurrentLang();
   const check = await canCreateWorkspaceWithAddons(userId);
-  if (!check.allowed) return { ok: false, error: check.reason };
+  if (!check.allowed) return { ok: false, error: lang === "en" ? (check.reasonEn ?? check.reason) : check.reason };
 
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + userId.slice(0, 4);
 

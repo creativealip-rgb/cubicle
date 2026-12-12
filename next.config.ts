@@ -39,6 +39,14 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
+        hostname: "koobikel.com",
+      },
+      {
+        protocol: "https",
+        hostname: "*.koobikel.com",
+      },
+      {
+        protocol: "https",
         hostname: "*.r2.cloudflarestorage.com",
       },
       {

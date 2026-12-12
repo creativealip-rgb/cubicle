@@ -48,10 +48,17 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Pengaturan",
-  description: "Kelola pengaturan workspace, akun, tim, dan integrasi Koobikel.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getCurrentLang();
+  const t = createT(lang);
+  return {
+    title: t("Pengaturan", "Settings"),
+    description: t(
+      "Kelola pengaturan workspace, akun, tim, dan integrasi Koobikel.",
+      "Manage your Koobikel workspace, account, team, and integration settings.",
+    ),
+  };
+}
 
 async function getWorkspaceId(): Promise<string> {
   return getWorkspaceForCurrentUser();

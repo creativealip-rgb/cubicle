@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Trash2 } from "lucide-react";
+import { useT } from "@/lib/i18n-client";
 
 export function ConfirmDeleteNoteButton({
   noteId,
@@ -18,6 +19,7 @@ export function ConfirmDeleteNoteButton({
   label: string;
   confirmMessage: string;
 }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
 
   async function handleDelete() {
@@ -45,7 +47,7 @@ export function ConfirmDeleteNoteButton({
         title={label}
         description={confirmMessage}
         confirmLabel={label}
-        cancelLabel="Batal"
+        cancelLabel={t("Batal", "Cancel")}
         destructive
         onConfirm={handleDelete}
       />

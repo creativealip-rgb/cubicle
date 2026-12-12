@@ -146,7 +146,7 @@ export function QuestionnairesListTable({
                   )}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                  {q.updatedAt ? new Date(q.updatedAt).toLocaleDateString(lang === "en" ? "en-US" : "id-ID") : "—"}
+                  {q.updatedAt ? new Date(q.updatedAt).toLocaleDateString(lang === "en" ? "en-US" : "id-ID", { timeZone: "UTC" }) : "—"}
                 </TableCell>
                 <TableCell className="text-right align-middle">
                   <QuestionnaireRowActions questionnaire={q} canWrite={canWrite} />

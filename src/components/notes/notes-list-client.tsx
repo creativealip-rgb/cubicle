@@ -108,6 +108,7 @@ function formatRelativeDue(
     text: target.toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
       month: "short",
       day: "numeric",
+      timeZone: "UTC",
     }),
     isOverdue: false,
     isDueSoon: false,
@@ -247,7 +248,7 @@ export function NotesListClient({
                     {relDue?.text || t("Terlambat", "Overdue")}
                   </Badge>
                 ) : dueSoon ? (
-                  <Badge variant="outline" className="border-amber-500/50 bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-[10px] px-1.5 py-0 mt-1.5 font-bold rounded-md">
+                  <Badge suppressHydrationWarning variant="outline" className="border-amber-500/50 bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-[10px] px-1.5 py-0 mt-1.5 font-bold rounded-md">
                     {relDue?.text}
                   </Badge>
                 ) : null}
@@ -288,6 +289,7 @@ export function NotesListClient({
                 {new Date(note.dueDate).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
                   month: "short",
                   day: "numeric",
+                  timeZone: "UTC",
                 })}
               </span>
             )}

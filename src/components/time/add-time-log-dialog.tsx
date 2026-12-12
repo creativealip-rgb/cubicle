@@ -258,7 +258,7 @@ export function AddTimeLogDialog({ workspaceId, clients, projects, tasks }: {
 
             {/* Task Input */}
             <div className="space-y-1.5">
-              <Label className="text-xs">{t("Tugas (Opsional)", "Task (Optional)")}</Label>
+              <Label className="text-xs">{taskRequired ? t("Tugas *", "Task *") : t("Tugas (Opsional)", "Task (Optional)")}</Label>
               <div className="relative">
                 <div className="relative flex items-center">
                   <CheckSquare className="absolute left-3 h-4 w-4 text-muted-foreground" />
@@ -296,17 +296,26 @@ export function AddTimeLogDialog({ workspaceId, clients, projects, tasks }: {
                 {taskSearchOpen && projectId && (
                   <div className="rounded-xl border border-border/80 bg-card p-1 shadow-md space-y-1 mt-1 max-h-48 overflow-y-auto">
                     {projectTasks.length === 0 && (
-                      <button
-                        type="button"
-                        className={`min-h-9 w-full rounded-md px-3 py-1.5 text-left text-xs hover:bg-accent ${taskId === "__none__" ? "bg-accent font-medium" : ""}`}
-                        onClick={() => {
-                          setTaskId("__none__");
-                          setTaskSearch("");
-                          setTaskSearchOpen(false);
-                        }}
-                      >
-                        {t("Tidak ada", "None")}
-                      </button>
+                      taskRequired ? (
+                        <div className="px-3 py-2 text-xs text-muted-foreground">
+                          {t(
+                            "Proyek ini mewajibkan task. Buat task terlebih dahulu di halaman Tasks.",
+                            "This project requires a task. Create a task in Tasks first."
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`min-h-9 w-full rounded-md px-3 py-1.5 text-left text-xs hover:bg-accent ${taskId === "__none__" ? "bg-accent font-medium" : ""}`}
+                          onClick={() => {
+                            setTaskId("__none__");
+                            setTaskSearch("");
+                            setTaskSearchOpen(false);
+                          }}
+                        >
+                          {t("Tidak ada", "None")}
+                        </button>
+                      )
                     )}
                     {filteredTaskOptions.length === 0 && projectTasks.length > 0 ? (
                       <p className="p-2 text-xs text-muted-foreground">{t("Tugas tidak ditemukan", "No task found")}</p>
@@ -337,7 +346,7 @@ export function AddTimeLogDialog({ workspaceId, clients, projects, tasks }: {
                   </div>
                 )}
               </div>
-              {taskError ? <p className="text-xs text-destructive">{t("Task wajib dipilih", "Task is required")}</p> : null}
+              {taskError ? <p className="text-xs text-destructive">{projectTasks.length === 0 ? t("Task wajib dipilih — buat task di halaman Tasks terlebih dahulu.", "Task is required — create a task in Tasks first.") : t("Task wajib dipilih", "Task is required")}</p> : null}
             </div>
 
             {/* Description Input */}

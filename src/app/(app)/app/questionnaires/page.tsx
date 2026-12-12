@@ -123,7 +123,7 @@ export default async function QuestionnairesPage() {
                       </Badge>
                     ) : null}
                     <span className="text-slate-400">
-                      {new Date(q.updatedAt).toLocaleDateString(lang === "en" ? "en-US" : "id-ID")}
+                      {new Date(q.updatedAt).toLocaleDateString(lang === "en" ? "en-US" : "id-ID", { timeZone: "UTC" })}
                     </span>
                   </div>
                 </Link>
