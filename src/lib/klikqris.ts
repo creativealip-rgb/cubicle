@@ -36,12 +36,19 @@ export type KlikQrisStatusDetail = {
   raw: Record<string, unknown>;
 };
 
+export type KlikQrisMode = "pg" | "mypg";
+
 function config() {
   const apiKey = process.env.KLIKQRIS_API_KEY?.trim();
   const merchantId = process.env.KLIKQRIS_MERCHANT_ID?.trim();
   const baseUrl = (process.env.KLIKQRIS_API_URL?.trim() || DEFAULT_KLIKQRIS_API_URL).replace(/\/+$/, "");
+  const rawMode = process.env.KLIKQRIS_MODE?.trim().toLowerCase();
+  const mode: KlikQrisMode = rawMode === "mypg" || rawMode === "my_pg" || rawMode === "v2" ? "mypg" : "pg";
+  const explicitCallback = process.env.KLIKQRIS_CALLBACK_URL?.trim();
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const callbackUrl = explicitCallback || (appUrl ? `${appUrl.replace(/\/+$/, "")}/api/webhooks/klikqris` : null);
   if (!apiKey || !merchantId) return null;
-  return { apiKey, merchantId, baseUrl };
+  return { apiKey, merchantId, baseUrl, mode, callbackUrl };
 }
 
 export function isKlikQrisConfigured(): boolean {
@@ -125,7 +132,18 @@ export async function createKlikQrisTransaction(params: {
   const roundedAmount = Math.round(params.amount);
   const keterangan = params.keterangan?.trim() || `Pembayaran Koobikel ${params.orderId}`;
 
-  const response = await fetch(`${cfg.baseUrl}/qrisv2/create`, {
+  const createPath = cfg.mode === "mypg" ? "/qrisv2/create" : "/qris/create";
+  const requestBody: Record<string, unknown> = {
+    order_id: params.orderId,
+    id_merchant: cfg.merchantId,
+    amount: roundedAmount,
+    keterangan,
+  };
+  if (cfg.callbackUrl) {
+    requestBody.callback_url = cfg.callbackUrl;
+  }
+
+  const response = await fetch(`${cfg.baseUrl}${createPath}`, {
     method: "POST",
     headers: {
       accept: "application/json",
@@ -134,12 +152,7 @@ export async function createKlikQrisTransaction(params: {
       "x-api-key": cfg.apiKey,
       id_merchant: cfg.merchantId,
     },
-    body: JSON.stringify({
-      order_id: params.orderId,
-      id_merchant: cfg.merchantId,
-      amount: roundedAmount,
-      keterangan,
-    }),
+    body: JSON.stringify(requestBody),
     cache: "no-store",
   });
 
@@ -198,8 +211,13 @@ export async function getKlikQrisTransactionStatus(params: {
     throw new Error("KLIKQRIS_API_KEY/KLIKQRIS_MERCHANT_ID not configured");
   }
 
+  const statusPath =
+    cfg.mode === "mypg"
+      ? `/qrisv2/status/${encodeURIComponent(cfg.merchantId)}/${encodeURIComponent(params.orderId)}`
+      : `/qris/status/${encodeURIComponent(params.orderId)}`;
+
   const response = await fetch(
-    `${cfg.baseUrl}/qrisv2/status/${encodeURIComponent(cfg.merchantId)}/${encodeURIComponent(params.orderId)}`,
+    `${cfg.baseUrl}${statusPath}`,
     {
       method: "GET",
       headers: {

@@ -47,7 +47,7 @@ docker inspect "$active_url" --format '{{range .Config.Env}}{{println .}}{{end}}
 
 # A missing runtime secret must not become permanent just because one active
 # container was started without it. Restore required secrets from canonical env.
-for required_key in PORTAL_PASSWORD_ENCRYPTION_KEY RESEND_API_KEY EMAIL_FROM GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET PAKASIR_PROJECT PAKASIR_API_KEY CRON_SECRET R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET_NAME; do
+for required_key in PORTAL_PASSWORD_ENCRYPTION_KEY RESEND_API_KEY EMAIL_FROM GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET KLIKQRIS_API_KEY KLIKQRIS_MERCHANT_ID CRON_SECRET R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET_NAME; do
   if ! grep -q "^${required_key}=" "$env_file"; then
     grep "^${required_key}=" .env.production >> "$env_file" || {
       echo "ERROR: missing required secret ${required_key} in runtime and .env.production" >&2
@@ -56,7 +56,7 @@ for required_key in PORTAL_PASSWORD_ENCRYPTION_KEY RESEND_API_KEY EMAIL_FROM GOO
   fi
 done
 
-for optional_key in R2_PUBLIC_ENDPOINT MAX_UPLOAD_MB SIGNED_URL_TTL_SECONDS GOOGLE_REDIRECT_URI; do
+for optional_key in R2_PUBLIC_ENDPOINT MAX_UPLOAD_MB SIGNED_URL_TTL_SECONDS GOOGLE_REDIRECT_URI PAKASIR_PROJECT PAKASIR_API_KEY; do
   if ! grep -q "^${optional_key}=" "$env_file"; then
     grep "^${optional_key}=" .env.production >> "$env_file" || true
   fi
